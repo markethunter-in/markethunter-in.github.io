@@ -14,6 +14,11 @@ Free end-of-day F&O screener and OI dashboard for NSE. A Python job downloads NS
 
 Offline test with synthetic data: `python pipeline/make_sample.py /tmp/s && python pipeline/build.py --local /tmp/s`
 
+## Data files used
+- NSE end-of-day bhavcopy (cash and F&O): prices, volume, futures and options OI.
+- NSE index lists (Nifty 500, 50, Next 50, Bank): sector and index membership. Refreshed weekly; if a download fails the previous copy is used, or the field shows "Other".
+- NSE bulk and block deal files: only the latest day is published, so history builds up in the Actions cache from the first run.
+
 ## Things to check after the first real run
 - NSE may block or change files. The file URLs and column names are in `pipeline/build.py`.
 - Confirm NSE's terms for showing derived data on an ad-supported site.

@@ -60,6 +60,8 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   <button data-t="screener" class="on">Screener</button>
   <button data-t="oistocks">Stock OI</button>
   <button data-t="oiindex">Index OI</button>
+  <button data-t="sectors">Sectors</button>
+  <button data-t="deals">Bulk deals</button>
   <button data-t="live">My live OI</button>
   <button data-t="about">About</button>
 </nav>
@@ -110,6 +112,27 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   </div>
 </section>
 
+<section id="sectors" hidden>
+  <div class="card">
+    <div class="mut sm" style="margin-bottom:8px">Sector strength from today's F&amp;O stocks (sector = NSE industry classification). Click a sector to screen its stocks.</div>
+    <div class="tablewrap"><table id="tSec"></table></div>
+    <div class="mut sm" id="secNote" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<section id="deals" hidden>
+  <div class="card">
+    <div class="row">
+      <input id="q3" placeholder="Search symbol or client" size="18">
+      <select id="dside"><option value="">Buy and sell</option><option>BUY</option><option>SELL</option></select>
+      <select id="dkind"><option value="">Bulk and block</option><option>Bulk</option><option>Block</option></select>
+      <span class="mut sm" id="dcount"></span>
+    </div>
+    <div class="tablewrap"><table id="tDeals"></table></div>
+    <div class="mut sm" id="dealNote" style="margin-top:8px"></div>
+  </div>
+</section>
+
 <section id="live" hidden>
   <div class="card">
     <h3 style="margin-top:0">Live data on your own broker connection <span class="pill">coming soon</span></h3>
@@ -125,6 +148,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     <p><b>How to use the screener:</b> pick a quick scan or build your own from conditions, such as "RSI below 30 AND buildup is Short Covering". Click a column header to sort. Click a row for details. Save screens in this browser, or copy a link to share one.</p>
     <p><b>Buildup labels</b> compare price change with the change in futures open interest. Price up + OI up = long buildup. Price down + OI up = short buildup. Price down + OI down = long unwinding. Price up + OI down = short covering.</p>
     <p><b>PCR</b> is total put OI divided by total call OI for the nearest expiry. <b>Max pain</b> is the strike where option buyers collectively lose the most at expiry. <b>Support / resistance</b> lists the strikes with the highest put / call OI. <b>Pivot, S1, R1 and CPR</b> are computed from the last session's high, low and close and apply to the next session.</p>
+    <p><b>Sectors</b> use NSE's industry classification from the Nifty 500 list; stocks not on that list show as "Other". <b>Index membership</b> comes from NSE's Nifty 50, Next 50 and Bank lists. <b>Bulk and block deals</b> are the deals NSE reports each day; "net buy" adds up the last 7 days of reported deals for the stock. These are exchange disclosures, not signals.</p>
     <p><b>Disclaimer:</b> MarketHunter is for information and education only. It is not investment advice, a recommendation, or a research report, and the operator is not a SEBI-registered investment adviser or research analyst. Trading in derivatives carries a high risk of loss. Verify all data independently and consult a SEBI-registered adviser before acting.</p>
   </div>
 </section>
@@ -140,7 +164,7 @@ const fmt=(n,d=2)=>n==null?'–':Number(n).toLocaleString('en-IN',{maximumFracti
 const cls=n=>n>0?'up':n<0?'down':'';
 const pct=n=>n==null?'–':`<span class="${cls(n)}">${n>0?'+':''}${fmt(n)}%</span>`;
 const safe=(f)=>{try{return f()}catch(e){return null}};
-let D={screener:[],stocks:[],indices:[]}, sortKey='chg', sortDir=-1;
+let D={screener:[],stocks:[],indices:[],sectors:[],deals:[]}, sortKey='chg', sortDir=-1;
 const BU=['Long Buildup','Short Buildup','Long Unwinding','Short Covering'];
 
 /* ---------- field catalogue ---------- */
@@ -152,11 +176,15 @@ const F={
  pct_from_hi:{l:'% from 52-wk high',t:'n'}, pct_from_lo:{l:'% from 52-wk low',t:'n'},
  cpr_pct:{l:'CPR width %',t:'n'}, streak:{l:'Close streak (+up / −down)',t:'n'},
  oi_pct:{l:'Futures OI change %',t:'n'}, pcr:{l:'PCR',t:'n'},
+ sector_chg:{l:'Sector avg change %',t:'n'}, rel_sector:{l:'Change vs sector avg (pp)',t:'n'},
+ bulk_deals:{l:'Bulk/block deals (last 7 days)',t:'n'}, bulk_net_cr:{l:'Bulk/block net buy ₹ Cr (7 days)',t:'n'},
+ sector:{l:'Sector',t:'c',o:[]},
  trend:{l:'Trend (20/50 DMA)',t:'c',o:['up','down','mixed']}, ma5_13:{l:'5/13 DMA alignment',t:'c',o:['up','down']},
  ma50_200:{l:'50/200 DMA alignment',t:'c',o:['up','down']}, buildup:{l:'OI buildup',t:'c',o:BU},
  hi20:{l:'20-day breakout',t:'b'}, lo20:{l:'20-day breakdown',t:'b'}, nr7:{l:'NR7 (narrowest of 7)',t:'b'}, nr4:{l:'NR4 (narrowest of 4)',t:'b'},
  inside_day:{l:'Inside day',t:'b'}, outside_day:{l:'Outside day',t:'b'}, doji:{l:'Doji',t:'b'}, hammer:{l:'Hammer',t:'b'},
  bull_engulf:{l:'Bullish engulfing',t:'b'}, bear_engulf:{l:'Bearish engulfing',t:'b'},
+ nifty50:{l:'In Nifty 50',t:'b'}, niftynext50:{l:'In Nifty Next 50',t:'b'}, niftybank:{l:'In Nifty Bank',t:'b'},
  near_pdh:{l:'Close near prev-day high',t:'b'}, near_pdl:{l:'Close near prev-day low',t:'b'}, vol_rising3:{l:'Volume rising 3 days',t:'b'}
 };
 const OPS={n:[['>','>'],['>=','≥'],['<','<'],['<=','≤'],['=','='],['bt','between']],c:[['is','is'],['not','is not']],b:[['t','is true'],['f','is false']]};
@@ -167,7 +195,8 @@ const COLS={
  month_chg:{h:'MTD %',r:r=>pct(r.month_chg)}, volx:{h:'Vol ×'}, rsi:{h:'RSI'}, atr_pct:{h:'ATR %'}, d20:{h:'vs 20DMA',r:r=>pct(r.d20)},
  d50:{h:'vs 50DMA',r:r=>pct(r.d50)}, pct_from_hi:{h:'From 52w hi',r:r=>pct(r.pct_from_hi)}, trend:{h:'Trend',r:r=>`<span class="pill">${r.trend}</span>`},
  oi_pct:{h:'OI chg %',r:r=>pct(r.oi_pct)}, buildup:{h:'Buildup',r:r=>r.buildup?`<span class="pill">${r.buildup}</span>`:'–'}, pcr:{h:'PCR'},
- cpr_pct:{h:'CPR %'}, streak:{h:'Streak',r:r=>r.streak==null?'–':`<span class="${cls(r.streak)}">${r.streak>0?'+':''}${r.streak}</span>`},
+ cpr_pct:{h:'CPR %'}, sector:{h:'Sector',r:r=>r.sector||'–'}, sector_chg:{h:'Sector %',r:r=>pct(r.sector_chg)}, rel_sector:{h:'vs sector',r:r=>pct(r.rel_sector)},
+ bulk_net_cr:{h:'Bulk net ₹Cr',r:r=>r.bulk_net_cr==null?'–':`<span class="${cls(r.bulk_net_cr)}">${r.bulk_net_cr>0?'+':''}${fmt(r.bulk_net_cr)}</span>`}, streak:{h:'Streak',r:r=>r.streak==null?'–':`<span class="${cls(r.streak)}">${r.streak>0?'+':''}${r.streak}</span>`},
  spark:{h:'30D',r:r=>spark(r.spark),nosort:true}
 };
 let cols=safe(()=>JSON.parse(localStorage.getItem('mh.cols')))||['close','chg','ret5','volx','rsi','trend','buildup','spark'];
@@ -195,6 +224,10 @@ const PRESETS={
  'Narrow CPR / NR7':[{f:'nr7',op:'t'},{f:'cpr_pct',op:'<',v:0.25}],
  'Inside day':[{f:'inside_day',op:'t'}], 'Bullish engulfing':[{f:'bull_engulf',op:'t'}], 'Bearish engulfing':[{f:'bear_engulf',op:'t'}], 'Hammer':[{f:'hammer',op:'t'}],
  '3+ green closes':[{f:'streak',op:'>=',v:3}], '3+ red closes':[{f:'streak',op:'<=',v:-3}],
+ 'Leaders in strong sectors':[{f:'sector_chg',op:'>=',v:1},{f:'rel_sector',op:'>',v:0.5}],
+ 'Laggards in weak sectors':[{f:'sector_chg',op:'<=',v:-1},{f:'rel_sector',op:'<',v:-0.5}],
+ 'Bulk/block net buying (7d)':[{f:'bulk_net_cr',op:'>',v:0}], 'Bulk/block net selling (7d)':[{f:'bulk_net_cr',op:'<',v:0}],
+ 'Nifty 50 gainers':[{f:'nifty50',op:'t'},{f:'chg',op:'>',v:1}], 'Bank Nifty movers':[{f:'niftybank',op:'t'},{f:'volx',op:'>=',v:1.5}],
  'Golden alignment (5/13, 20/50, 50/200 up)':[{f:'ma5_13',op:'is',v:'up'},{f:'trend',op:'is',v:'up'},{f:'ma50_200',op:'is',v:'up'}]
 };
 function test(r,c){
@@ -266,6 +299,8 @@ function detail(sym){
    <div class="grid" style="margin-top:10px">${st('RSI',fmt(r.rsi,1))}${st('Volume ×',fmt(r.volx))}${st('ATR %',fmt(r.atr_pct))}${st('20 / 50 DMA',fmt(r.sma20,0)+' / '+fmt(r.sma50,0))}
    ${st('Next-day pivot',fmt(r.pivot))}${st('S1 / R1',fmt(r.s1)+' / '+fmt(r.r1))}${st('CPR width',fmt(r.cpr_pct,3)+'%')}${st('Streak',r.streak)}
    ${st('OI buildup',r.buildup||'–')}${st('PCR',r.pcr??'–')}${st('Max pain',fmt(r.max_pain,0))}${st('Lot size',r.lot??'–')}
+   ${st('Sector',r.sector||'–')}${st('Sector avg / vs sector',(r.sector_chg>0?'+':'')+fmt(r.sector_chg)+'% / '+(r.rel_sector>0?'+':'')+fmt(r.rel_sector)+' pp')}
+   ${st('Index member',[r.nifty50&&'Nifty 50',r.niftynext50&&'Next 50',r.niftybank&&'Bank Nifty'].filter(Boolean).join(', ')||'–')}${st('Bulk/block (7d)',r.bulk_deals?(r.bulk_deals+' deals, net '+(r.bulk_net_cr>0?'+':'')+fmt(r.bulk_net_cr)+' Cr'):'None')}
    ${st('Support (put OI)',(r.support||[]).slice(0,2).join(', ')||'–')}${st('Resistance (call OI)',(r.resistance||[]).slice(0,2).join(', ')||'–')}</div>
    <div class="sm">${flags}</div>
    <div class="sm" style="margin-top:8px"><a href="https://www.google.com/finance/quote/${encodeURIComponent(r.sym)}:NSE" target="_blank" rel="noopener">Chart on Google Finance ↗</a></div>`;
@@ -318,23 +353,50 @@ function renderIdx(){
     <div class="half l"><div class="ce" style="width:${c.ce_oi/mx*100}%" title="Call OI ${fmt(c.ce_oi,0)} (chg ${fmt(c.ce_doi,0)})"></div></div>
     <div class="half"><div class="pe" style="width:${c.pe_oi/mx*100}%" title="Put OI ${fmt(c.pe_oi,0)} (chg ${fmt(c.pe_doi,0)})"></div></div></div>`).join('');
 }
+function renderSectors(){
+  if(!D.sectors.length){ $('#tSec').innerHTML=''; $('#secNote').textContent='Sector data is not available yet.'; return; }
+  const mx=Math.max(...D.sectors.map(x=>Math.abs(x.chg)),0.01);
+  const heat=v=>{const a=Math.min(Math.abs(v)/mx,1)*0.28; return v>=0?`rgba(15,157,88,${a})`:`rgba(217,48,37,${a})`;};
+  const c=[['Sector',x=>`<b>${x.sector}</b>`],['Stocks',x=>x.n],['Avg chg %',x=>`<span style="padding:2px 6px;border-radius:6px;background:${heat(x.chg)}">${pct(x.chg)}</span>`],
+   ['Advancing',x=>x.adv_pct+'%'],['5D %',x=>pct(x.ret5)],['20D %',x=>pct(x.ret20)],['Above 20 DMA',x=>x.above20_pct+'%'],['Vol ×',x=>fmt(x.volx)],
+   ['Long / short buildup',x=>`${x.long_bu} / ${x.short_bu}`],['Leaders',x=>x.leaders.join(', ')],['Laggards',x=>x.laggards.join(', ')]];
+  $('#tSec').innerHTML='<thead><tr>'+c.map(k=>`<th>${k[0]}</th>`).join('')+'</tr></thead><tbody>'+D.sectors.map(x=>`<tr data-sec="${x.sector.replace(/"/g,'&quot;')}">`+c.map(k=>`<td>${k[1](x)}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('#secNote').textContent='Sectors are ranked by average one-day change of their F&O stocks. Small sectors (few stocks) can swing a lot on one stock.';
+}
+$('#tSec').addEventListener('click',e=>{const tr=e.target.closest('tr[data-sec]'); if(!tr)return;
+  S={mode:'all',conds:[{f:'sector',op:'is',v:tr.dataset.sec}]}; renderConds(); renderTable(); showTab('screener');});
+function renderDeals(){
+  const q=$('#q3').value.trim().toUpperCase(), sd=$('#dside').value, kd=$('#dkind').value;
+  const r=D.deals.filter(x=>(!q||x.sym.includes(q)||x.client.toUpperCase().includes(q))&&(!sd||x.side===sd)&&(!kd||x.kind===kd));
+  const c=[['Date',x=>x.date],['Symbol',x=>`<b>${x.sym}</b>`],['Client',x=>x.client],['Side',x=>`<span class="${x.side==='BUY'?'up':'down'}">${x.side}</span>`],
+   ['Quantity',x=>fmt(x.qty,0)],['Price',x=>fmt(x.price)],['Value ₹ Cr',x=>fmt(x.value_cr)],['Type',x=>`<span class="pill">${x.kind}</span>`]];
+  $('#tDeals').innerHTML='<thead><tr>'+c.map(k=>`<th>${k[0]}</th>`).join('')+'</tr></thead><tbody>'+r.slice(0,300).map(x=>'<tr>'+c.map(k=>`<td>${k[1](x)}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('#dcount').textContent=`${r.length} deals`;
+  $('#dealNote').textContent=D.deals.length?'NSE publishes only the latest day of bulk and block deals as a file, so this list grows from the day MarketHunter started collecting. Client names are as reported by NSE.':'No deal data collected yet. It appears after the first evening build that can read NSE\'s deal files.';
+}
 function render(){renderTable();}
 
 async function init(){
   const g=async f=>{const r=await fetch('data/'+f+'.json'); if(!r.ok) throw 0; return r.json();};
   try{
-    const [m,s,o,i]=await Promise.all([g('meta'),g('screener'),g('oi_stocks'),g('oi_indices')]);
-    D={screener:s,stocks:o,indices:i,asof:m.as_of};
+    const opt=async f=>{try{return await g(f);}catch(e){return [];}};
+    const [m,s,o,i,sec,dl]=await Promise.all([g('meta'),g('screener'),g('oi_stocks'),g('oi_indices'),opt('sectors'),opt('deals')]);
+    D={screener:s,stocks:o,indices:i,sectors:sec,deals:dl,asof:m.as_of};
+    F.sector.o=[...new Set(s.map(x=>x.sector).filter(Boolean))].sort();
     $('#asof').textContent=`Data as of ${m.as_of} (not live) · ${s.length} F&O stocks`;
   }catch(e){$('#asof').textContent='Data not available yet.';}
   $('#idx').innerHTML=D.indices.map(x=>`<option>${x.sym}</option>`).join('');
   ['#bu','#q2'].forEach(s=>$(s).addEventListener('input',renderOI));
+  ['#q3','#dside','#dkind'].forEach(s=>$(s).addEventListener('input',renderDeals));
   $('#idx').addEventListener('input',renderIdx); $('#q').addEventListener('input',renderTable);
-  loadHash(); refreshSaved(); renderConds(); renderTable(); renderOI(); renderIdx();
+  loadHash(); refreshSaved(); renderConds(); renderTable(); renderOI(); renderIdx(); renderSectors(); renderDeals();
 }
-$('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(!t)return;
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));
-  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==t);});
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==t);
+  window.scrollTo(0,0);
+}
+$('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(t) showTab(t);});
 init();
 </script>
 </body>

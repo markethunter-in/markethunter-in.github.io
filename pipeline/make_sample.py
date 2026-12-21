@@ -43,3 +43,22 @@ for d in days:
         with zipfile.ZipFile(out / f"{name}_{s}.csv.zip", "w") as z:
             z.writestr(f"BhavCopy_{name}_{s}.csv", buf.getvalue())
 print("wrote", len(days), "days to", out)
+
+# ---- reference lists + bulk/block deals (synthetic)
+sectors = ["Financial Services", "Information Technology", "Healthcare", "Automobile and Auto Components", "Oil Gas & Consumable Fuels", "Metals & Mining"]
+rows = [{"Company Name": f"{s} Ltd", "Industry": sectors[i % len(sectors)], "Symbol": s, "Series": "EQ", "ISIN Code": f"INE{i:06d}"} for i, s in enumerate(stocks)]
+pd.DataFrame(rows).to_csv(out / "ref_nifty500.csv", index=False)
+pd.DataFrame(rows[:12]).to_csv(out / "ref_nifty50.csv", index=False)
+pd.DataFrame(rows[12:20]).to_csv(out / "ref_niftynext50.csv", index=False)
+pd.DataFrame(rows[:6]).to_csv(out / "ref_niftybank.csv", index=False)
+last = days[-1]
+for kind, n in (("bulk", 25), ("block", 6)):
+    recs = []
+    for _ in range(n):
+        sym = rng.choice(list(stocks))
+        recs.append({"Date ": (last - dt.timedelta(days=int(rng.integers(0, 4)))).strftime("%d-%b-%Y").upper(), "Symbol ": sym,
+                     "Security Name ": sym + " Ltd", "Client Name ": rng.choice(["ALPHA FUND", "BETA CAPITAL", "GAMMA MF", "DELTA TRUST"]),
+                     "Buy/Sell ": rng.choice(["BUY", "SELL"]), "Quantity Traded ": int(rng.integers(1e5, 5e6)),
+                     "Trade Price / Wght. Avg. Price ": round(float(rng.uniform(100, 2000)), 2), "Remarks ": "-"})
+    pd.DataFrame(recs).to_csv(out / f"deal_{kind}_20261218.csv", index=False)
+print("wrote reference + deal files")

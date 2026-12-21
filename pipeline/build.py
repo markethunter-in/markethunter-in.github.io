@@ -25,6 +25,11 @@ HEADERS = {
     "Referer": "https://www.nseindia.com/",
 }
 INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"]
+REF_BASE = "https://nsearchives.nseindia.com/content/indices/"
+REF_LISTS = {"nifty500": "ind_nifty500list.csv", "nifty50": "ind_nifty50list.csv",
+             "niftynext50": "ind_niftynext50list.csv", "niftybank": "ind_niftybanklist.csv"}
+DEAL_URLS = {"Bulk": "https://nsearchives.nseindia.com/content/equities/bulk.csv",
+             "Block": "https://nsearchives.nseindia.com/content/equities/block.csv"}
 
 
 # ----------------------------------------------------------------- download
@@ -44,6 +49,31 @@ def fetch(url, dest: Path):
             pass
         time.sleep(2 * (attempt + 1))
     return False
+
+
+def fetch_optional(url, dest: Path, max_age_days=None):
+    """Best-effort download of a small CSV. Never raises; keeps an older cached copy if the new fetch fails."""
+    import requests
+    try:
+        if dest.exists() and max_age_days is not None:
+            if time.time() - dest.stat().st_mtime < max_age_days * 86400:
+                return True
+        r = requests.get(url, headers=HEADERS, timeout=30)
+        if r.status_code == 200 and len(r.content) > 50:
+            dest.write_bytes(r.content)
+            return True
+    except Exception as e:
+        print("optional download failed:", url, e)
+    return dest.exists()
+
+
+def download_reference():
+    RAW.mkdir(parents=True, exist_ok=True)
+    for name, f in REF_LISTS.items():
+        fetch_optional(REF_BASE + f, RAW / f"ref_{name}.csv", max_age_days=7)
+    today = dt.date.today().strftime("%Y%m%d")
+    for kind, url in DEAL_URLS.items():
+        fetch_optional(url, RAW / f"deal_{kind.lower()}_{today}.csv")
 
 
 def download_range(days_back):
@@ -102,6 +132,62 @@ def load_days(raw_dir: Path):
     return pd.concat(cm_frames), pd.concat(fo_frames), dates
 
 
+# ------------------------------------------------------- reference + deals
+def load_reference(raw_dir: Path):
+    """Sector (NSE 'Industry') per symbol and index membership flags. Missing files just give empty maps."""
+    sector, member = {}, {k: set() for k in ("nifty50", "niftynext50", "niftybank")}
+    f = raw_dir / "ref_nifty500.csv"
+    if f.exists():
+        try:
+            d = pd.read_csv(f)
+            d.columns = [c.strip() for c in d.columns]
+            sector = dict(zip(d["Symbol"].str.strip(), d["Industry"].str.strip()))
+        except Exception as e:
+            print("nifty500 list unreadable:", e)
+    for k in member:
+        f = raw_dir / f"ref_{k}.csv"
+        if f.exists():
+            try:
+                d = pd.read_csv(f)
+                d.columns = [c.strip() for c in d.columns]
+                member[k] = set(d["Symbol"].str.strip())
+                for sym, ind in zip(d["Symbol"].str.strip(), d.get("Industry", pd.Series(dtype=str)).astype(str).str.strip()):
+                    sector.setdefault(sym, ind)
+            except Exception as e:
+                print(k, "list unreadable:", e)
+    return sector, member
+
+
+def load_deals(raw_dir: Path):
+    """All bulk/block deal snapshots collected so far (NSE only publishes the latest day, so history accumulates)."""
+    frames = []
+    for kind in ("Bulk", "Block"):
+        for f in sorted(raw_dir.glob(f"deal_{kind.lower()}_*.csv")):
+            try:
+                d = pd.read_csv(f)
+                d.columns = [c.strip() for c in d.columns]
+                if len(d.columns) < 7:
+                    continue
+                d = d.iloc[:, :7]
+                d.columns = ["date", "sym", "name", "client", "side", "qty", "price"]
+                d["kind"] = kind
+                frames.append(d)
+            except Exception as e:
+                print("deal file unreadable:", f.name, e)
+    if not frames:
+        return pd.DataFrame(columns=["date", "sym", "name", "client", "side", "qty", "price", "kind", "value_cr"])
+    d = pd.concat(frames, ignore_index=True)
+    d["date"] = pd.to_datetime(d["date"].astype(str).str.strip(), format="%d-%b-%Y", errors="coerce")
+    d["sym"] = d["sym"].astype(str).str.strip()
+    d["client"] = d["client"].astype(str).str.strip()
+    d["side"] = d["side"].astype(str).str.strip().str.upper().str[:1].map({"B": "BUY", "S": "SELL"})
+    d["qty"] = pd.to_numeric(d["qty"].astype(str).str.replace(",", ""), errors="coerce")
+    d["price"] = pd.to_numeric(d["price"].astype(str).str.replace(",", ""), errors="coerce")
+    d = d.dropna(subset=["date", "side", "qty", "price"]).drop_duplicates(["date", "sym", "client", "side", "qty", "price", "kind"])
+    d["value_cr"] = d["qty"] * d["price"] / 1e7
+    return d.sort_values(["date", "value_cr"], ascending=[False, False]).reset_index(drop=True)
+
+
 # ---------------------------------------------------------------- indicators
 def rsi(close: pd.Series, n=14):
     d = close.diff()
@@ -111,7 +197,9 @@ def rsi(close: pd.Series, n=14):
     return 100 - 100 / (1 + rs)
 
 
-def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict):
+def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict, sector_map: dict, member: dict, deals: pd.DataFrame):
+    asof = cm["date"].max()
+    recent = deals[deals["date"] >= asof - pd.Timedelta(days=7)] if len(deals) else deals
     rows = []
     for sym, g in cm[cm["sym"].isin(universe)].groupby("sym"):
         g = g.sort_values("date")
@@ -143,6 +231,14 @@ def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict):
         r["d50"] = round(float((last.close / r["sma50"] - 1) * 100), 2) if r["sma50"] else None
         r["vol"] = int(last.vol)
         r["spark"] = [round(float(x), 2) for x in c.iloc[-30:]]
+        r["sector"] = sector_map.get(sym) or "Other"
+        r["nifty50"], r["niftynext50"], r["niftybank"] = (sym in member["nifty50"], sym in member["niftynext50"], sym in member["niftybank"])
+        dd = recent[recent["sym"] == sym] if len(recent) else recent
+        r["bulk_deals"] = int(len(dd))
+        if len(dd):
+            r["bulk_net_cr"] = round(float(dd[dd.side == "BUY"].value_cr.sum() - dd[dd.side == "SELL"].value_cr.sum()), 2)
+        else:
+            r["bulk_net_cr"] = None
         o_ = oi_map.get(sym, {})
         for k in ("oi", "oi_pct", "buildup", "pcr", "max_pain", "support", "resistance", "lot"):
             r[k] = o_.get(k)
@@ -189,7 +285,44 @@ def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict):
         r["streak"] = st * sign
         r["vol_rising3"] = bool(len(v) >= 3 and v.iloc[-1] > v.iloc[-2] > v.iloc[-3])
         rows.append(r)
+    # sector-relative fields
+    df = pd.DataFrame(rows)
+    if len(df):
+        avg = df.groupby("sector")["chg"].mean()
+        for r in rows:
+            r["sector_chg"] = round(float(avg[r["sector"]]), 2)
+            r["rel_sector"] = round(float(r["chg"] - avg[r["sector"]]), 2)
     return rows
+
+
+def build_sectors(rows):
+    df = pd.DataFrame(rows)
+    out = []
+    for sec, g in df.groupby("sector"):
+        n = len(g)
+        out.append({
+            "sector": sec, "n": int(n),
+            "chg": round(float(g["chg"].mean()), 2),
+            "adv_pct": round(float((g["chg"] > 0).mean() * 100), 0),
+            "ret5": round(float(g["ret5"].mean()), 2) if g["ret5"].notna().any() else None,
+            "ret20": round(float(g["ret20"].mean()), 2) if g["ret20"].notna().any() else None,
+            "above20_pct": round(float((g["d20"] > 0).mean() * 100), 0),
+            "volx": round(float(g["volx"].mean()), 2),
+            "long_bu": int((g["buildup"] == "Long Buildup").sum()),
+            "short_bu": int((g["buildup"] == "Short Buildup").sum()),
+            "leaders": g.nlargest(3, "chg")["sym"].tolist(),
+            "laggards": g.nsmallest(3, "chg")["sym"].tolist(),
+        })
+    return sorted(out, key=lambda x: -x["chg"])
+
+
+def deals_json(deals, limit=600):
+    if deals.empty:
+        return []
+    d = deals.head(limit)
+    return [{"date": r.date.strftime("%Y-%m-%d"), "sym": r.sym, "client": r.client, "side": r.side,
+             "qty": int(r.qty), "price": round(float(r.price), 2), "value_cr": round(float(r.value_cr), 2), "kind": r.kind}
+            for r in d.itertuples()]
 
 
 # --------------------------------------------------------------------- OI
@@ -288,20 +421,29 @@ def main():
     if not a.local:
         n = download_range(a.backfill)
         print(f"downloaded/cached {n} trading days")
+        download_reference()
     cm, fo, dates = load_days(raw)
     last = pd.to_datetime(dates[-1], format="%Y%m%d")
     stock_oi, indices = build_oi(fo, last)
     universe = {r["sym"] for r in stock_oi}
-    screener = build_screener(cm, universe, {r['sym']: r for r in stock_oi})
+    sector_map, member = load_reference(raw)
+    deals = load_deals(raw)
+    screener = build_screener(cm, universe, {r["sym"]: r for r in stock_oi}, sector_map, member, deals)
+    sectors = build_sectors(screener)
     OUT.mkdir(parents=True, exist_ok=True)
     meta = {"as_of": last.strftime("%Y-%m-%d"), "days_of_history": len(dates),
             "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
-            "source": "NSE end-of-day bhavcopy (public files)"}
-    (OUT / "meta.json").write_text(json.dumps(meta))
-    (OUT / "screener.json").write_text(json.dumps(screener, separators=(",", ":")))
-    (OUT / "oi_stocks.json").write_text(json.dumps(stock_oi, separators=(",", ":")))
-    (OUT / "oi_indices.json").write_text(json.dumps(indices, separators=(",", ":")))
-    print(f"as of {meta['as_of']}: {len(screener)} stocks, {len(indices)} indices, {len(dates)} days history")
+            "source": "NSE end-of-day bhavcopy (public files)",
+            "sectors_available": bool(sector_map), "deal_days": int(deals["date"].nunique()) if len(deals) else 0}
+    dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, separators=(",", ":")))
+    dump("meta.json", meta)
+    dump("screener.json", screener)
+    dump("oi_stocks.json", stock_oi)
+    dump("oi_indices.json", indices)
+    dump("sectors.json", sectors)
+    dump("deals.json", deals_json(deals))
+    print(f"as of {meta['as_of']}: {len(screener)} stocks, {len(sectors)} sectors, {len(deals)} deals, "
+          f"{len(indices)} indices, {len(dates)} days history")
 
 
 if __name__ == "__main__":
