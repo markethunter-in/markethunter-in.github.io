@@ -584,6 +584,26 @@ def build_oi(fo: pd.DataFrame, last_date):
 
 
 # -------------------------------------------------------------------- main
+def build_history(cm: pd.DataFrame, symbols: set, n: int = 260):
+    """Compact daily OHLCV history for the browser scanner (columnar, last n sessions, null where a stock had no trade)."""
+    dates = sorted(cm["date"].unique())[-n:]
+    d = cm[cm["date"].isin(dates) & cm["sym"].isin(symbols)].drop_duplicates(["date", "sym"], keep="first")
+    out = {}
+    for sym, g in d.groupby("sym"):
+        if len(g) < 30:
+            continue
+        g = g.set_index("date").reindex(dates)
+        cols = []
+        for c in ("open", "high", "low", "close", "vol"):
+            v = g[c].astype(float)
+            if c == "vol":
+                cols.append([None if x != x else int(x) for x in v])
+            else:
+                cols.append([None if x != x else round(float(x), 2) for x in v])
+        out[sym] = cols
+    return {"dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates], "fields": ["o", "h", "l", "c", "v"], "s": out}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backfill", type=int, default=3, help="calendar days of files to fetch (use ~400 first time)")
@@ -607,6 +627,7 @@ def main():
     ref_files = [f for f in raw.glob("ref_*.csv")]
     ref_updated = max((dt.datetime.fromtimestamp(f.stat().st_mtime, dt.timezone.utc) for f in ref_files), default=None)
     sectors = build_sectors(screener)
+    history = build_history(cm, set(universe) | set(sector_map))
     OUT.mkdir(parents=True, exist_ok=True)
     meta = {"as_of": last.strftime("%Y-%m-%d"), "days_of_history": len(dates),
             "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
@@ -620,6 +641,7 @@ def main():
     dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, separators=(",", ":")))
     dump("meta.json", meta)
     dump("screener.json", screener)
+    dump("history.json", history)
     dump("oi_stocks.json", stock_oi)
     dump("oi_indices.json", indices)
     dump("sectors.json", sectors)
@@ -628,7 +650,7 @@ def main():
     dump("fii_cash.json", fii_cash)
     print(f"as of {meta['as_of']}: {len(screener)} stocks, {len(sectors)} sectors, {len(deals)} deals, "
           f"{len(indices)} indices, {len(dates)} days history, delivery for {len(deliv)} stocks, "
-          f"FII/DII F&O {'yes' if fii_deriv else 'no'}, cash days {len(fii_cash)}")
+          f"history {len(history['s'])} stocks, FII/DII F&O {'yes' if fii_deriv else 'no'}, cash days {len(fii_cash)}")
 
 
 if __name__ == "__main__":

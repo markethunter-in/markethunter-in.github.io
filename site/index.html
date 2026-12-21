@@ -9,6 +9,13 @@
 :root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#667085;--line:#e4e7ec;--up:#0f9d58;--down:#d93025;--accent:#2563eb;--pill:#eef2ff;--hl:#f0f6ff}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a21;--ink:#e8eaed;--mute:#98a2b3;--line:#262c37;--up:#34d399;--down:#f87171;--accent:#60a5fa;--pill:#1e2740;--hl:#1a2233}}
 [hidden]{display:none!important}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre;overflow-x:auto;margin-top:4px}
+#sq{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
+.err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
+@media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
+#schart{max-width:720px}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
+.help td{white-space:normal;text-align:left;vertical-align:top}
+
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .logo{font-size:20px;font-weight:800;letter-spacing:-.3px}.logo i{font-style:normal;color:var(--accent)}
@@ -60,6 +67,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 </header>
 <nav id="nav">
   <button data-t="screener" class="on">Screener</button>
+  <button data-t="scanner">Scanner</button>
   <button data-t="oistocks">Stock OI</button>
   <button data-t="oiindex">Index OI</button>
   <button data-t="sectors">Sectors</button>
@@ -93,6 +101,39 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
       <span class="mut sm" id="count"></span>
     </div>
     <div class="tablewrap"><table id="tScreen"></table></div>
+  </div>
+</section>
+
+<section id="scanner" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Scanner <span class="pill">type your own scan</span></h3>
+    <div class="chips" id="sex"></div>
+    <textarea id="sq" rows="3" spellcheck="false" placeholder="close > sma(close,20) and volume > 2 * sma(volume,20)"></textarea>
+    <div id="serr" class="err" hidden></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="srun">Run scan</button>
+      <select id="sday" title="Which session to scan"><option value="0">Latest session</option></select>
+      <select id="suni"><option value="all">All stocks loaded</option><option value="fno">F&amp;O stocks only</option></select>
+      <button class="btn" id="ssave">Save</button><button class="btn" id="sshare">Share link</button><button class="btn" id="scsv">CSV</button>
+      <span class="mut sm" id="sstatus"></span>
+    </div>
+    <div class="row" id="ssaved" style="margin:0"></div>
+  </div>
+  <div class="card"><div class="tablewrap"><table id="tScan"></table></div>
+    <div class="mut sm" style="margin-top:6px">Click a row for a chart. Information only. Not investment advice.</div></div>
+  <div class="card help">
+    <h3 style="margin-top:0">How to write a scan</h3>
+    <p class="sm">A scan is a yes/no rule. Stocks for which the rule is true on the chosen session are listed. Press Ctrl+Enter (or Cmd+Enter) to run.</p>
+    <table style="min-width:0"><tbody>
+      <tr><td><b>Prices</b></td><td><code>open</code> <code>high</code> <code>low</code> <code>close</code> <code>volume</code> (today's values)</td></tr>
+      <tr><td><b>Earlier days</b></td><td><code>1 day ago close</code>, <code>5 days ago volume</code>, <code>1 day ago sma(close,20)</code>. <code>prev close</code> means 1 day ago.</td></tr>
+      <tr><td><b>Averages</b></td><td><code>sma(close,20)</code> <code>ema(close,50)</code> <code>sum(volume,5)</code> <code>stdev(close,20)</code></td></tr>
+      <tr><td><b>Highs and lows</b></td><td><code>max(20, high)</code> <code>min(10, low)</code> (includes today). <code>max(open, close)</code> picks the larger of two.</td></tr>
+      <tr><td><b>Indicators</b></td><td><code>rsi(14)</code> <code>atr(14)</code> <code>stoch_k(14)</code> <code>macd(12,26,9)</code> <code>macd_signal(12,26,9)</code> <code>macd_hist(12,26,9)</code> <code>bb_upper(20,2)</code> <code>bb_mid(20,2)</code> <code>bb_lower(20,2)</code> <code>change(5)</code> (% change over 5 sessions)</td></tr>
+      <tr><td><b>Compare</b></td><td><code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code> <code>=</code> <code>!=</code>, and <code>crosses above</code> / <code>crosses below</code></td></tr>
+      <tr><td><b>Combine</b></td><td><code>and</code> <code>or</code> <code>not</code> and brackets. Maths: <code>+ - * /</code>. Numbers can end in <code>k</code> (thousand), <code>l</code> (lakh) or <code>cr</code> (crore), for example <code>volume &gt; 5l</code>.</td></tr>
+    </tbody></table>
+    <p class="sm mut">Limits: end-of-day data, about one year of history, so long windows such as <code>sma(close,200)</code> only work for stocks with enough sessions. Prices come from NSE's daily files and are <b>not adjusted</b> for splits, bonus issues or demergers, so a corporate action can look like a sudden fall or gap. Stocks are the F&amp;O list plus the Nifty 500 list. Results are a screening aid, not a recommendation to buy or sell.</p>
   </div>
 </section>
 
@@ -184,8 +225,10 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   <div>Data: NSE public files. MarketHunter is not affiliated with NSE or any broker.</div>
 </footer>
 
+<dialog id="schart"><div id="schartBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="schartClose">Close</button></div></dialog>
 <dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="dlgClose">Close</button></div></dialog>
 
+<script src="scanner-engine.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const fmt=(n,d=2)=>n==null?'–':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d});
@@ -475,5 +518,6 @@ function showTab(t){
 $('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(t) showTab(t);});
 init();
 </script>
+<script src="scanner.js"></script>
 </body>
 </html>
