@@ -1,0 +1,22 @@
+# MarketHunter
+
+Free end-of-day F&O screener and OI dashboard for NSE. A Python job downloads NSE's public end-of-day files, computes scanners and OI metrics, and writes JSON; the site (`site/index.html`) is plain HTML/JS with an interactive filter builder.
+
+## Publish on GitHub Pages
+1. Repo **Settings -> Pages -> Source: GitHub Actions** (one time).
+2. **Actions -> "Build data and deploy site" -> Run workflow.** The first run downloads about a year of NSE files and takes several minutes. Later runs only fetch new days.
+3. Site: `https://<your-username>.github.io/MarketHunter/`. It rebuilds every weekday evening (IST).
+
+## Run locally
+    pip install -r requirements.txt
+    python pipeline/build.py --backfill 420
+    python -m http.server -d site 8000
+
+Offline test with synthetic data: `python pipeline/make_sample.py /tmp/s && python pipeline/build.py --local /tmp/s`
+
+## Things to check after the first real run
+- NSE may block or change files. The file URLs and column names are in `pipeline/build.py`.
+- Confirm NSE's terms for showing derived data on an ad-supported site.
+- The interface is end-of-day only. Live data (user's own broker) is a later feature.
+
+Not investment advice. Not affiliated with NSE or any broker.

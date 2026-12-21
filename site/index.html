@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarketHunter – F&amp;O Screener and OI Dashboard (End of Day)</title>
+<meta name="description" content="MarketHunter: free interactive end-of-day F&O stock screener and open interest dashboard for NSE. Information only, not investment advice.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#667085;--line:#e4e7ec;--up:#0f9d58;--down:#d93025;--accent:#2563eb;--pill:#eef2ff;--hl:#f0f6ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a21;--ink:#e8eaed;--mute:#98a2b3;--line:#262c37;--up:#34d399;--down:#f87171;--accent:#60a5fa;--pill:#1e2740;--hl:#1a2233}}
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.logo{font-size:20px;font-weight:800;letter-spacing:-.3px}.logo i{font-style:normal;color:var(--accent)}
+.sub{color:var(--mute);font-size:12px}.badge{font-size:11px;background:var(--pill);color:var(--accent);padding:2px 8px;border-radius:999px;font-weight:600}
+nav{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+button,select,input{font:inherit;color:var(--ink)}
+nav button{border:1px solid var(--line);background:var(--card);padding:7px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{max-width:1180px;margin:0 auto;padding:14px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+select,input{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 11px;border-radius:8px;cursor:pointer}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}.btn.ghost{border-color:transparent;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--card);padding:5px 10px;border-radius:999px;cursor:pointer;font-size:12px}
+.chip:hover{border-color:var(--accent)}
+.cond{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;padding:6px;border-radius:10px;background:var(--hl)}
+.cond select,.cond input{min-width:0}.cond input{width:90px}
+.mut{color:var(--mute)}.sm{font-size:12px}
+.tablewrap{overflow-x:auto;max-height:70vh}table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+th{font-size:12px;color:var(--mute);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card);z-index:2}
+th:first-child{z-index:3}tbody tr{cursor:pointer}tbody tr:hover td{background:var(--hl)}
+.up{color:var(--up)}.down{color:var(--down)}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--pill);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:9px}.stat b{display:block;font-size:17px;margin-top:2px}.stat span{color:var(--mute);font-size:12px}
+.ad{border:1px dashed var(--line);color:var(--mute);text-align:center;padding:18px;border-radius:10px;margin:14px 0;font-size:12px}
+.bars{display:grid;gap:3px}.bar{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:center;font-size:12px}
+.bar .k{text-align:right;color:var(--mute)}.bar .k.atm{color:var(--ink);font-weight:700}
+.ce,.pe{height:14px;border-radius:3px;min-width:1px}.ce{background:var(--down)}.pe{background:var(--up)}
+.half{display:flex}.half.l{justify-content:flex-end}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:560px;width:calc(100% - 24px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.colmenu{position:relative}.colpanel{position:absolute;right:0;top:36px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;z-index:10;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;min-width:260px;box-shadow:0 6px 24px rgba(0,0,0,.15)}
+.colpanel label{display:flex;gap:6px;align-items:center;font-size:13px}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Market<i>Hunter</i></div>
+  <span class="badge">End of day</span>
+  <div class="sub" id="asof">Loading…</div>
+</header>
+<nav id="nav">
+  <button data-t="screener" class="on">Screener</button>
+  <button data-t="oistocks">Stock OI</button>
+  <button data-t="oiindex">Index OI</button>
+  <button data-t="live">My live OI</button>
+  <button data-t="about">About</button>
+</nav>
+<main>
+<section id="screener">
+  <div class="card">
+    <div class="mut sm" style="margin-bottom:6px">Quick scans</div>
+    <div class="chips" id="presets"></div>
+
+    <div class="row">
+      <b>Filters</b>
+      <select id="mode"><option value="all">Match ALL conditions</option><option value="any">Match ANY condition</option></select>
+      <button class="btn" id="addc">+ Add condition</button>
+      <button class="btn ghost" id="clearc">Clear</button>
+    </div>
+    <div id="conds"></div>
+
+    <div class="row" style="margin-top:12px">
+      <input id="q" placeholder="Search symbol" size="12">
+      <select id="saved"><option value="">Saved screens…</option></select>
+      <button class="btn" id="save">Save screen</button>
+      <button class="btn" id="delsaved">Delete</button>
+      <button class="btn" id="share">Copy link</button>
+      <button class="btn" id="csv">Export CSV</button>
+      <div class="colmenu"><button class="btn" id="colbtn">Columns ▾</button><div class="colpanel" id="colpanel" hidden></div></div>
+      <span class="mut sm" id="count"></span>
+    </div>
+    <div class="tablewrap"><table id="tScreen"></table></div>
+  </div>
+</section>
+
+<section id="oistocks" hidden>
+  <div class="card">
+    <div class="row">
+      <select id="bu"><option value="">All buildup types</option><option>Long Buildup</option><option>Short Buildup</option><option>Long Unwinding</option><option>Short Covering</option></select>
+      <input id="q2" placeholder="Search symbol" size="12">
+    </div>
+    <div class="tablewrap"><table id="tOI"></table></div>
+  </div>
+</section>
+
+<section id="oiindex" hidden>
+  <div class="card">
+    <div class="row"><select id="idx"></select></div>
+    <div class="grid" id="idxStats"></div>
+    <div class="mut sm" style="margin-bottom:6px">Open interest by strike, nearest expiry. Red = call OI (resistance), green = put OI (support).</div>
+    <div class="bars" id="bars"></div>
+  </div>
+</section>
+
+<section id="live" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Live data on your own broker connection <span class="pill">coming soon</span></h3>
+    <p>This site shows end-of-day data only. A personal live view will let you connect your own broker account so live prices and open interest flow from your broker to your own browser, for your own use. Nothing is stored on this site.</p>
+    <p class="mut sm">Some brokers charge for live market data (Zerodha's Kite Connect does). Others offer it free. Details will be listed here when the feature is ready.</p>
+  </div>
+</section>
+
+<section id="about" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">About MarketHunter</h3>
+    <p>All numbers are computed from NSE's public end-of-day files after the market closes. They are <b>not live</b>, and may contain errors or delays.</p>
+    <p><b>How to use the screener:</b> pick a quick scan or build your own from conditions, such as "RSI below 30 AND buildup is Short Covering". Click a column header to sort. Click a row for details. Save screens in this browser, or copy a link to share one.</p>
+    <p><b>Buildup labels</b> compare price change with the change in futures open interest. Price up + OI up = long buildup. Price down + OI up = short buildup. Price down + OI down = long unwinding. Price up + OI down = short covering.</p>
+    <p><b>PCR</b> is total put OI divided by total call OI for the nearest expiry. <b>Max pain</b> is the strike where option buyers collectively lose the most at expiry. <b>Support / resistance</b> lists the strikes with the highest put / call OI. <b>Pivot, S1, R1 and CPR</b> are computed from the last session's high, low and close and apply to the next session.</p>
+    <p><b>Disclaimer:</b> MarketHunter is for information and education only. It is not investment advice, a recommendation, or a research report, and the operator is not a SEBI-registered investment adviser or research analyst. Trading in derivatives carries a high risk of loss. Verify all data independently and consult a SEBI-registered adviser before acting.</p>
+  </div>
+</section>
+<div class="ad">Advertisement slot</div>
+</main>
+<footer>Data: NSE end-of-day files. MarketHunter is not affiliated with NSE or any broker.</footer>
+
+<dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="dlgClose">Close</button></div></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const fmt=(n,d=2)=>n==null?'–':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d});
+const cls=n=>n>0?'up':n<0?'down':'';
+const pct=n=>n==null?'–':`<span class="${cls(n)}">${n>0?'+':''}${fmt(n)}%</span>`;
+const safe=(f)=>{try{return f()}catch(e){return null}};
+let D={screener:[],stocks:[],indices:[]}, sortKey='chg', sortDir=-1;
+const BU=['Long Buildup','Short Buildup','Long Unwinding','Short Covering'];
+
+/* ---------- field catalogue ---------- */
+const F={
+ close:{l:'Close',t:'n'}, chg:{l:'Change %',t:'n'}, gap:{l:'Gap % (open vs prev close)',t:'n'},
+ ret5:{l:'5-day return %',t:'n'}, ret20:{l:'20-day return %',t:'n'}, ret60:{l:'60-day return %',t:'n'}, month_chg:{l:'Month-to-date %',t:'n'},
+ volx:{l:'Volume ÷ 20-day avg',t:'n'}, rsi:{l:'RSI (14)',t:'n'}, atr_pct:{l:'ATR % of price',t:'n'}, range_pct:{l:'Day range %',t:'n'},
+ d20:{l:'% from 20 DMA',t:'n'}, d50:{l:'% from 50 DMA',t:'n'}, d200:{l:'% from 200 DMA',t:'n'},
+ pct_from_hi:{l:'% from 52-wk high',t:'n'}, pct_from_lo:{l:'% from 52-wk low',t:'n'},
+ cpr_pct:{l:'CPR width %',t:'n'}, streak:{l:'Close streak (+up / −down)',t:'n'},
+ oi_pct:{l:'Futures OI change %',t:'n'}, pcr:{l:'PCR',t:'n'},
+ trend:{l:'Trend (20/50 DMA)',t:'c',o:['up','down','mixed']}, ma5_13:{l:'5/13 DMA alignment',t:'c',o:['up','down']},
+ ma50_200:{l:'50/200 DMA alignment',t:'c',o:['up','down']}, buildup:{l:'OI buildup',t:'c',o:BU},
+ hi20:{l:'20-day breakout',t:'b'}, lo20:{l:'20-day breakdown',t:'b'}, nr7:{l:'NR7 (narrowest of 7)',t:'b'}, nr4:{l:'NR4 (narrowest of 4)',t:'b'},
+ inside_day:{l:'Inside day',t:'b'}, outside_day:{l:'Outside day',t:'b'}, doji:{l:'Doji',t:'b'}, hammer:{l:'Hammer',t:'b'},
+ bull_engulf:{l:'Bullish engulfing',t:'b'}, bear_engulf:{l:'Bearish engulfing',t:'b'},
+ near_pdh:{l:'Close near prev-day high',t:'b'}, near_pdl:{l:'Close near prev-day low',t:'b'}, vol_rising3:{l:'Volume rising 3 days',t:'b'}
+};
+const OPS={n:[['>','>'],['>=','≥'],['<','<'],['<=','≤'],['=','='],['bt','between']],c:[['is','is'],['not','is not']],b:[['t','is true'],['f','is false']]};
+
+/* ---------- table columns ---------- */
+const COLS={
+ close:{h:'Close'}, chg:{h:'Chg %',r:r=>pct(r.chg)}, gap:{h:'Gap %',r:r=>pct(r.gap)}, ret5:{h:'5D %',r:r=>pct(r.ret5)}, ret20:{h:'20D %',r:r=>pct(r.ret20)},
+ month_chg:{h:'MTD %',r:r=>pct(r.month_chg)}, volx:{h:'Vol ×'}, rsi:{h:'RSI'}, atr_pct:{h:'ATR %'}, d20:{h:'vs 20DMA',r:r=>pct(r.d20)},
+ d50:{h:'vs 50DMA',r:r=>pct(r.d50)}, pct_from_hi:{h:'From 52w hi',r:r=>pct(r.pct_from_hi)}, trend:{h:'Trend',r:r=>`<span class="pill">${r.trend}</span>`},
+ oi_pct:{h:'OI chg %',r:r=>pct(r.oi_pct)}, buildup:{h:'Buildup',r:r=>r.buildup?`<span class="pill">${r.buildup}</span>`:'–'}, pcr:{h:'PCR'},
+ cpr_pct:{h:'CPR %'}, streak:{h:'Streak',r:r=>r.streak==null?'–':`<span class="${cls(r.streak)}">${r.streak>0?'+':''}${r.streak}</span>`},
+ spark:{h:'30D',r:r=>spark(r.spark),nosort:true}
+};
+let cols=safe(()=>JSON.parse(localStorage.getItem('mh.cols')))||['close','chg','ret5','volx','rsi','trend','buildup','spark'];
+
+function spark(a,w=80,h=22){
+  if(!a||a.length<2) return '–';
+  const mn=Math.min(...a),mx=Math.max(...a),sp=(mx-mn)||1;
+  const pts=a.map((v,i)=>`${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-mn)/sp*(h-4)).toFixed(1)}`).join(' ');
+  const c=a[a.length-1]>=a[0]?'var(--up)':'var(--down)';
+  return `<svg width="${w}" height="${h}" style="max-width:100%;height:auto" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${c}" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+
+/* ---------- filter state ---------- */
+let S={mode:'all',conds:[]};
+const PRESETS={
+ 'Gap up ≥1%':[{f:'gap',op:'>=',v:1}], 'Gap down ≤−1%':[{f:'gap',op:'<=',v:-1}],
+ 'Volume spike (2×)':[{f:'volx',op:'>=',v:2}], '20-day breakout':[{f:'hi20',op:'t'}], '20-day breakdown':[{f:'lo20',op:'t'}],
+ 'RSI > 70':[{f:'rsi',op:'>',v:70}], 'RSI < 30':[{f:'rsi',op:'<',v:30}],
+ 'Uptrend':[{f:'trend',op:'is',v:'up'}], 'Downtrend':[{f:'trend',op:'is',v:'down'}],
+ 'Near 52-wk high':[{f:'pct_from_hi',op:'>=',v:-3}], 'Near 52-wk low':[{f:'pct_from_lo',op:'<=',v:5}],
+ 'Momentum leaders':[{f:'ret20',op:'>=',v:10},{f:'trend',op:'is',v:'up'},{f:'volx',op:'>=',v:1.2}],
+ 'Long buildup + breakout':[{f:'buildup',op:'is',v:'Long Buildup'},{f:'hi20',op:'t'}],
+ 'Short buildup + breakdown':[{f:'buildup',op:'is',v:'Short Buildup'},{f:'lo20',op:'t'}],
+ 'Short covering':[{f:'buildup',op:'is',v:'Short Covering'}],
+ 'Narrow CPR / NR7':[{f:'nr7',op:'t'},{f:'cpr_pct',op:'<',v:0.25}],
+ 'Inside day':[{f:'inside_day',op:'t'}], 'Bullish engulfing':[{f:'bull_engulf',op:'t'}], 'Bearish engulfing':[{f:'bear_engulf',op:'t'}], 'Hammer':[{f:'hammer',op:'t'}],
+ '3+ green closes':[{f:'streak',op:'>=',v:3}], '3+ red closes':[{f:'streak',op:'<=',v:-3}],
+ 'Golden alignment (5/13, 20/50, 50/200 up)':[{f:'ma5_13',op:'is',v:'up'},{f:'trend',op:'is',v:'up'},{f:'ma50_200',op:'is',v:'up'}]
+};
+function test(r,c){
+  const x=r[c.f], t=F[c.f].t;
+  if(t==='b'){ return c.op==='t' ? x===true : x===false; }
+  if(x==null) return false;
+  if(t==='c') return c.op==='is' ? x===c.v : x!==c.v;
+  const v=+c.v, v2=+c.v2;
+  switch(c.op){case'>':return x>v;case'>=':return x>=v;case'<':return x<v;case'<=':return x<=v;case'=':return x===v;case'bt':return x>=Math.min(v,v2)&&x<=Math.max(v,v2);}
+  return false;
+}
+function matches(r){
+  const cs=S.conds.filter(c=>c.f&&F[c.f]&&(F[c.f].t==='b'||F[c.f].t==='c'||c.v!==''&&c.v!=null));
+  if(!cs.length) return true;
+  return S.mode==='all'? cs.every(c=>test(r,c)) : cs.some(c=>test(r,c));
+}
+
+/* ---------- condition builder UI ---------- */
+function fieldOpts(sel){return Object.entries(F).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v.l}</option>`).join('');}
+function renderConds(){
+  $('#mode').value=S.mode;
+  $('#conds').innerHTML=S.conds.map((c,i)=>{
+    const t=F[c.f].t;
+    const ops=OPS[t].map(([k,l])=>`<option value="${k}" ${k===c.op?'selected':''}>${l}</option>`).join('');
+    let val='';
+    if(t==='n'){ val=`<input data-i="${i}" data-k="v" type="number" step="any" value="${c.v??''}">`+(c.op==='bt'?` <span class="mut">and</span> <input data-i="${i}" data-k="v2" type="number" step="any" value="${c.v2??''}">`:''); }
+    if(t==='c'){ val=`<select data-i="${i}" data-k="v">${F[c.f].o.map(o=>`<option ${o===c.v?'selected':''}>${o}</option>`).join('')}</select>`; }
+    return `<div class="cond"><select data-i="${i}" data-k="f">${fieldOpts(c.f)}</select><select data-i="${i}" data-k="op">${ops}</select>${val}<button class="btn ghost" data-del="${i}">✕</button></div>`;
+  }).join('') || '<div class="mut sm">No conditions: showing all F&amp;O stocks. Pick a quick scan or add a condition.</div>';
+}
+$('#conds').addEventListener('input',e=>{
+  const i=e.target.dataset.i, k=e.target.dataset.k; if(i==null) return;
+  const c=S.conds[i];
+  if(k==='f'){ const t=F[e.target.value].t; c.f=e.target.value; c.op=OPS[t][0][0]; c.v=t==='c'?F[c.f].o[0]:''; c.v2=''; renderConds(); }
+  else if(k==='op'){ c.op=e.target.value; renderConds(); }
+  else c[k]=e.target.value;
+  render();
+});
+$('#conds').addEventListener('click',e=>{const d=e.target.dataset.del; if(d==null)return; S.conds.splice(+d,1); renderConds(); render();});
+$('#addc').onclick=()=>{S.conds.push({f:'chg',op:'>',v:''}); renderConds();};
+$('#clearc').onclick=()=>{S.conds=[]; renderConds(); render();};
+$('#mode').onchange=e=>{S.mode=e.target.value; render();};
+$('#presets').innerHTML=Object.keys(PRESETS).map(k=>`<button class="chip" data-p="${k}">${k}</button>`).join('');
+$('#presets').onclick=e=>{const p=e.target.dataset.p; if(!p)return; S={mode:'all',conds:PRESETS[p].map(c=>({v:'',...c}))}; renderConds(); render();};
+
+/* ---------- results table ---------- */
+function rows(){
+  const q=$('#q').value.trim().toUpperCase();
+  let r=D.screener.filter(x=>(!q||x.sym.includes(q))&&matches(x));
+  r.sort((a,b)=>{const x=a[sortKey],y=b[sortKey]; if(x==null&&y==null)return 0; if(x==null)return 1; if(y==null)return -1; return ((x>y)-(x<y))*sortDir;});
+  return r;
+}
+function renderTable(){
+  const r=rows(), cs=cols.filter(c=>COLS[c]);
+  $('#tScreen').innerHTML='<thead><tr><th data-k="sym">Symbol</th>'+cs.map(c=>`<th ${COLS[c].nosort?'':`data-k="${c}"`}>${COLS[c].h}${c===sortKey?(sortDir<0?' ▼':' ▲'):''}</th>`).join('')+'</tr></thead><tbody>'+
+    r.slice(0,500).map(x=>`<tr data-s="${x.sym}"><td><b>${x.sym}</b></td>`+cs.map(c=>`<td>${COLS[c].r?COLS[c].r(x):fmt(x[c])}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('#count').textContent=`${r.length} of ${D.screener.length} stocks`;
+}
+$('#tScreen').addEventListener('click',e=>{
+  const th=e.target.closest('th'); if(th&&th.dataset.k){const k=th.dataset.k; sortDir=(sortKey===k)?-sortDir:-1; sortKey=k; renderTable(); return;}
+  const tr=e.target.closest('tr[data-s]'); if(tr) detail(tr.dataset.s);
+});
+function detail(sym){
+  const r=D.screener.find(x=>x.sym===sym); if(!r) return;
+  const st=(l,v)=>`<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+  const flags=['hi20','lo20','nr7','nr4','inside_day','outside_day','doji','hammer','bull_engulf','bear_engulf','near_pdh','near_pdl','vol_rising3'].filter(k=>r[k]).map(k=>`<span class="pill">${F[k].l}</span>`).join(' ')||'<span class="mut">None today</span>';
+  $('#dlgBody').innerHTML=`<h3 style="margin:0 0 4px">${r.sym} <span class="${cls(r.chg)}">${fmt(r.close)} (${r.chg>0?'+':''}${fmt(r.chg)}%)</span></h3>
+   <div style="margin:6px 0">${spark(r.spark,500,70)}</div><div class="mut sm">Last 30 closes</div>
+   <div class="grid" style="margin-top:10px">${st('RSI',fmt(r.rsi,1))}${st('Volume ×',fmt(r.volx))}${st('ATR %',fmt(r.atr_pct))}${st('20 / 50 DMA',fmt(r.sma20,0)+' / '+fmt(r.sma50,0))}
+   ${st('Next-day pivot',fmt(r.pivot))}${st('S1 / R1',fmt(r.s1)+' / '+fmt(r.r1))}${st('CPR width',fmt(r.cpr_pct,3)+'%')}${st('Streak',r.streak)}
+   ${st('OI buildup',r.buildup||'–')}${st('PCR',r.pcr??'–')}${st('Max pain',fmt(r.max_pain,0))}${st('Lot size',r.lot??'–')}
+   ${st('Support (put OI)',(r.support||[]).slice(0,2).join(', ')||'–')}${st('Resistance (call OI)',(r.resistance||[]).slice(0,2).join(', ')||'–')}</div>
+   <div class="sm">${flags}</div>
+   <div class="sm" style="margin-top:8px"><a href="https://www.google.com/finance/quote/${encodeURIComponent(r.sym)}:NSE" target="_blank" rel="noopener">Chart on Google Finance ↗</a></div>`;
+  $('#dlg').showModal();
+}
+$('#dlgClose').onclick=()=>$('#dlg').close();
+$('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))$('#dlg').close();});
+
+/* ---------- columns, saved screens, share, csv ---------- */
+$('#colpanel').innerHTML=Object.entries(COLS).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${cols.includes(k)?'checked':''}>${v.h}</label>`).join('');
+$('#colbtn').onclick=e=>{e.stopPropagation();$('#colpanel').hidden=!$('#colpanel').hidden;};
+document.addEventListener('click',e=>{if(!e.target.closest('.colmenu'))$('#colpanel').hidden=true;});
+$('#colpanel').onchange=()=>{cols=[...document.querySelectorAll('#colpanel input:checked')].map(i=>i.value); safe(()=>localStorage.setItem('mh.cols',JSON.stringify(cols))); renderTable();};
+
+const getSaved=()=>safe(()=>JSON.parse(localStorage.getItem('mh.screens')))||{};
+function refreshSaved(){const s=getSaved(); $('#saved').innerHTML='<option value="">Saved screens…</option>'+Object.keys(s).map(k=>`<option>${k}</option>`).join('');}
+$('#save').onclick=()=>{const n=prompt('Name this screen'); if(!n)return; const s=getSaved(); s[n]=S; safe(()=>localStorage.setItem('mh.screens',JSON.stringify(s))); refreshSaved(); $('#saved').value=n;};
+$('#saved').onchange=e=>{const s=getSaved()[e.target.value]; if(!s)return; S=JSON.parse(JSON.stringify(s)); renderConds(); render();};
+$('#delsaved').onclick=()=>{const n=$('#saved').value; if(!n)return; const s=getSaved(); delete s[n]; safe(()=>localStorage.setItem('mh.screens',JSON.stringify(s))); refreshSaved();};
+$('#share').onclick=async()=>{const u=location.origin+location.pathname+'#s='+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  try{await navigator.clipboard.writeText(u); $('#share').textContent='Copied ✓'; setTimeout(()=>$('#share').textContent='Copy link',1500);}catch(e){prompt('Copy this link',u);}};
+$('#csv').onclick=()=>{
+  const r=rows(), keys=['sym',...Object.keys(F).filter(k=>r.some(x=>x[k]!=null)),'pivot','s1','r1','max_pain'];
+  const csv=[keys.join(',')].concat(r.map(x=>keys.map(k=>x[k]==null?'':x[k]).join(','))).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=`markethunter-${D.asof||'screen'}.csv`; a.click();
+};
+function loadHash(){
+  const m=location.hash.match(/#s=(.+)/); if(!m) return;
+  try{const s=JSON.parse(decodeURIComponent(escape(atob(m[1])))); if(s&&Array.isArray(s.conds)&&s.conds.every(c=>F[c.f])) S=s;}catch(e){}
+}
+
+/* ---------- other tabs ---------- */
+function renderOI(){
+  const b=$('#bu').value,q=$('#q2').value.trim().toUpperCase();
+  const r=D.stocks.filter(x=>(!b||x.buildup===b)&&(!q||x.sym.includes(q))).sort((a,b)=>b.oi_pct-a.oi_pct);
+  const c=[['sym','Symbol',x=>`<b>${x.sym}</b>`],['close','Fut close'],['chg','Price %',x=>pct(x.chg)],['oi_pct','OI chg %',x=>pct(x.oi_pct)],['oi','OI',x=>fmt(x.oi,0)],
+   ['buildup','Buildup',x=>`<span class="pill">${x.buildup}</span>`],['pcr','PCR'],['max_pain','Max pain'],
+   ['support','Support',x=>(x.support||[]).slice(0,2).join(', ')||'–'],['resistance','Resistance',x=>(x.resistance||[]).slice(0,2).join(', ')||'–']];
+  $('#tOI').innerHTML='<thead><tr>'+c.map(k=>`<th>${k[1]}</th>`).join('')+'</tr></thead><tbody>'+r.slice(0,300).map(x=>'<tr>'+c.map(k=>`<td>${k[2]?k[2](x):fmt(x[k[0]])}</td>`).join('')+'</tr>').join('')+'</tbody>';
+}
+function renderIdx(){
+  const i=D.indices.find(x=>x.sym===$('#idx').value); if(!i) return;
+  const st=(l,v)=>`<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+  $('#idxStats').innerHTML=st('Spot',fmt(i.spot))+st('Expiry',i.expiry)+st('PCR',i.pcr??'–')+st('Max pain',fmt(i.max_pain,0))+
+    st('Resistance (call OI)',(i.resistance||[]).slice(0,2).join(', '))+st('Support (put OI)',(i.support||[]).slice(0,2).join(', '))+
+    (i.buildup?st('Futures buildup',i.buildup+' ('+(i.fut_chg>0?'+':'')+fmt(i.fut_chg)+'%)'):'');
+  const mx=Math.max(...i.chain.flatMap(c=>[c.ce_oi,c.pe_oi]),1);
+  const atm=i.chain.reduce((a,c)=>Math.abs(c.strike-i.spot)<Math.abs(a-i.spot)?c.strike:a,i.chain[0]?.strike);
+  $('#bars').innerHTML=i.chain.map(c=>`<div class="bar"><div class="k ${c.strike===atm?'atm':''}">${fmt(c.strike,0)}</div>
+    <div class="half l"><div class="ce" style="width:${c.ce_oi/mx*100}%" title="Call OI ${fmt(c.ce_oi,0)} (chg ${fmt(c.ce_doi,0)})"></div></div>
+    <div class="half"><div class="pe" style="width:${c.pe_oi/mx*100}%" title="Put OI ${fmt(c.pe_oi,0)} (chg ${fmt(c.pe_doi,0)})"></div></div></div>`).join('');
+}
+function render(){renderTable();}
+
+async function init(){
+  const g=async f=>{const r=await fetch('data/'+f+'.json'); if(!r.ok) throw 0; return r.json();};
+  try{
+    const [m,s,o,i]=await Promise.all([g('meta'),g('screener'),g('oi_stocks'),g('oi_indices')]);
+    D={screener:s,stocks:o,indices:i,asof:m.as_of};
+    $('#asof').textContent=`Data as of ${m.as_of} (not live) · ${s.length} F&O stocks`;
+  }catch(e){$('#asof').textContent='Data not available yet.';}
+  $('#idx').innerHTML=D.indices.map(x=>`<option>${x.sym}</option>`).join('');
+  ['#bu','#q2'].forEach(s=>$(s).addEventListener('input',renderOI));
+  $('#idx').addEventListener('input',renderIdx); $('#q').addEventListener('input',renderTable);
+  loadHash(); refreshSaved(); renderConds(); renderTable(); renderOI(); renderIdx();
+}
+$('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(!t)return;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));
+  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==t);});
+init();
+</script>
+</body>
+</html>
