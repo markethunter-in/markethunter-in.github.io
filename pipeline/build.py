@@ -183,7 +183,9 @@ def load_deals(raw_dir: Path):
     d["side"] = d["side"].astype(str).str.strip().str.upper().str[:1].map({"B": "BUY", "S": "SELL"})
     d["qty"] = pd.to_numeric(d["qty"].astype(str).str.replace(",", ""), errors="coerce")
     d["price"] = pd.to_numeric(d["price"].astype(str).str.replace(",", ""), errors="coerce")
-    d = d.dropna(subset=["date", "side", "qty", "price"]).drop_duplicates(["date", "sym", "client", "side", "qty", "price", "kind"])
+    d = d.dropna(subset=["date", "side", "qty", "price"])
+    # NSE lists block-window trades in both the block and the bulk file: keep one copy (labelled Block) so totals aren't doubled
+    d = d.sort_values("kind").drop_duplicates(["date", "sym", "client", "side", "qty", "price"], keep="first")
     d["value_cr"] = d["qty"] * d["price"] / 1e7
     return d.sort_values(["date", "value_cr"], ascending=[False, False]).reset_index(drop=True)
 
