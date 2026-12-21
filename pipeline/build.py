@@ -28,6 +28,10 @@ INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"]
 REF_BASE = "https://nsearchives.nseindia.com/content/indices/"
 REF_LISTS = {"nifty500": "ind_nifty500list.csv", "nifty50": "ind_nifty50list.csv",
              "niftynext50": "ind_niftynext50list.csv", "niftybank": "ind_niftybanklist.csv"}
+DELIV_URL = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv"
+FPO_URL = "https://nsearchives.nseindia.com/content/nsccl/fao_participant_oi_{d}.csv"
+FIICASH_PAGE = "https://www.nseindia.com/"
+FIICASH_API = "https://www.nseindia.com/api/fiidiiTradeReact"
 DEAL_URLS = {"Bulk": "https://nsearchives.nseindia.com/content/equities/bulk.csv",
              "Block": "https://nsearchives.nseindia.com/content/equities/block.csv"}
 
@@ -67,10 +71,44 @@ def fetch_optional(url, dest: Path, max_age_days=None):
     return dest.exists()
 
 
+def opt_fetch(url, dest: Path, marker: Path, i: int):
+    """Optional per-day file: failure never breaks the build; old missing days are remembered so NSE isn't asked again."""
+    if dest.exists() and dest.stat().st_size > 0:
+        return True
+    if marker.exists() and i > 5:
+        return False
+    try:
+        ok = fetch(url, dest)
+    except Exception:
+        ok = False
+    if not ok and i > 5:
+        marker.write_text("none")
+    return ok
+
+
+def fetch_fii_cash():
+    """Best effort: NSE's provisional cash-market FII/DII figures (needs a browser-like session). Never raises."""
+    import requests
+    try:
+        sess = requests.Session()
+        sess.headers.update(HEADERS)
+        sess.get(FIICASH_PAGE, timeout=20)
+        r = sess.get(FIICASH_API, timeout=20, headers={**HEADERS, "Accept": "application/json", "Referer": "https://www.nseindia.com/reports/fii-dii"})
+        if r.status_code == 200:
+            data = r.json()
+            if isinstance(data, list) and data:
+                (RAW / f"fiidii_cash_{dt.date.today().strftime('%Y%m%d')}.json").write_text(json.dumps(data))
+                return True
+    except Exception as e:
+        print("FII/DII cash fetch failed:", e)
+    return False
+
+
 def download_reference():
     RAW.mkdir(parents=True, exist_ok=True)
     for name, f in REF_LISTS.items():
         fetch_optional(REF_BASE + f, RAW / f"ref_{name}.csv", max_age_days=7)
+    fetch_fii_cash()
     today = dt.date.today().strftime("%Y%m%d")
     for kind, url in DEAL_URLS.items():
         fetch_optional(url, RAW / f"deal_{kind.lower()}_{today}.csv")
@@ -94,6 +132,10 @@ def download_range(days_back):
         got += ok1 and ok2
         if not (ok1 and ok2) and i > 5:
             marker.write_text("no data")
+        if ok1 and ok2:
+            dmy = d.strftime("%d%m%Y")
+            opt_fetch(DELIV_URL.format(d=dmy), RAW / f"deliv_{s}.csv", RAW / f"skip_deliv_{s}", i)
+            opt_fetch(FPO_URL.format(d=dmy), RAW / f"fpo_{s}.csv", RAW / f"skip_fpo_{s}", i)
         if not had:
             time.sleep(0.4)
     return got
@@ -190,6 +232,132 @@ def load_deals(raw_dir: Path):
     return d.sort_values(["date", "value_cr"], ascending=[False, False]).reset_index(drop=True)
 
 
+# ------------------------------------------------ delivery, FII/DII
+def build_delivery(raw_dir: Path, universe: set):
+    """Delivery % per stock: latest value, average of the previous up to 20 sessions, and the ratio."""
+    frames = []
+    for f in sorted(raw_dir.glob("deliv_*.csv")):
+        try:
+            d = pd.read_csv(f, skipinitialspace=True)
+            d.columns = [c.strip() for c in d.columns]
+            d = d[["SYMBOL", "SERIES", "DATE1", "DELIV_PER"]].copy()
+            d["SYMBOL"] = d["SYMBOL"].astype(str).str.strip()
+            d["SERIES"] = d["SERIES"].astype(str).str.strip()
+            d = d[(d["SERIES"] == "EQ") & d["SYMBOL"].isin(universe)]
+            d["date"] = pd.to_datetime(d["DATE1"].astype(str).str.strip(), format="%d-%b-%Y", errors="coerce")
+            d["pct"] = pd.to_numeric(d["DELIV_PER"].astype(str).str.strip(), errors="coerce")
+            frames.append(d[["SYMBOL", "date", "pct"]].dropna())
+        except Exception as e:
+            print("delivery file unreadable:", f.name, e)
+    if not frames:
+        return {}, None
+    d = pd.concat(frames).drop_duplicates(["SYMBOL", "date"]).sort_values("date")
+    latest = d["date"].max()
+    out = {}
+    for sym, g in d.groupby("SYMBOL"):
+        if g["date"].iloc[-1] != latest:
+            continue
+        prior = g["pct"].iloc[:-1].tail(20)
+        cur = float(g["pct"].iloc[-1])
+        r = {"deliv_pct": round(cur, 1)}
+        if len(prior) >= 3 and prior.mean() > 0:
+            r["deliv_avg20"] = round(float(prior.mean()), 1)
+            r["deliv_x"] = round(cur / float(prior.mean()), 2)
+        out[sym] = r
+    return out, latest
+
+
+def parse_participant(path: Path):
+    lines = path.read_text(errors="ignore").splitlines()
+    hi = next((i for i, l in enumerate(lines) if l.lower().strip().startswith("client type")), None)
+    if hi is None:
+        return None
+    d = pd.read_csv(io.StringIO("\n".join(lines[hi:])), skipinitialspace=True)
+    d.columns = [str(c).strip().lower() for c in d.columns]
+    first = d.columns[0]
+    out = {}
+    for _, r in d.iterrows():
+        name = str(r[first]).strip().upper()
+        if name in ("CLIENT", "DII", "FII", "PRO"):
+            out[name] = {c: pd.to_numeric(str(r[c]).replace(",", ""), errors="coerce") for c in d.columns[1:]}
+    return out or None
+
+
+def build_participants(raw_dir: Path, keep=60):
+    """Participant-wise F&O open interest (Client / DII / FII / Pro): latest day, change vs previous day, and a daily series."""
+    days = {}
+    for f in sorted(raw_dir.glob("fpo_*.csv")):
+        try:
+            pr = parse_participant(f)
+            if pr:
+                days[pd.to_datetime(f.stem.split("_")[1], format="%Y%m%d")] = pr
+        except Exception as e:
+            print("participant file unreadable:", f.name, e)
+    if not days:
+        return None
+    dates = sorted(days)
+    def v(row, key):
+        x = row.get(key)
+        return None if x is None or pd.isna(x) else float(x)
+    def net(row, a, b):
+        x, y = v(row, a), v(row, b)
+        return None if x is None or y is None else x - y
+    metrics = {
+        "fut_idx_long": lambda r: v(r, "future index long"), "fut_idx_short": lambda r: v(r, "future index short"),
+        "fut_idx_net": lambda r: net(r, "future index long", "future index short"),
+        "fut_stk_net": lambda r: net(r, "future stock long", "future stock short"),
+        "idx_call_net": lambda r: net(r, "option index call long", "option index call short"),
+        "idx_put_net": lambda r: net(r, "option index put long", "option index put short"),
+        "tot_long": lambda r: v(r, "total long contracts"), "tot_short": lambda r: v(r, "total short contracts"),
+    }
+    last = dates[-1]
+    prev = dates[-2] if len(dates) > 1 else None
+    table = []
+    for name in ("FII", "DII", "PRO", "CLIENT"):
+        if name not in days[last]:
+            continue
+        row = {"client": {"PRO": "Pro", "CLIENT": "Client"}.get(name, name)}
+        for k, fn in metrics.items():
+            cur = fn(days[last][name])
+            row[k] = None if cur is None else int(cur)
+            if prev is not None and name in days[prev] and k in ("fut_idx_net", "fut_stk_net", "idx_call_net", "idx_put_net"):
+                old = fn(days[prev][name])
+                row[k + "_chg"] = None if (cur is None or old is None) else int(cur - old)
+        table.append(row)
+    series = []
+    for dte in dates[-keep:]:
+        rec = {"date": dte.strftime("%Y-%m-%d")}
+        for name, key in (("FII", "fii"), ("DII", "dii"), ("PRO", "pro"), ("CLIENT", "client")):
+            if name in days[dte]:
+                n = metrics["fut_idx_net"](days[dte][name])
+                rec[key + "_idx_net"] = None if n is None else int(n)
+                if name == "FII":
+                    L, S = metrics["fut_idx_long"](days[dte][name]), metrics["fut_idx_short"](days[dte][name])
+                    rec["fii_idx_long_pct"] = round(L / (L + S) * 100, 1) if L is not None and S is not None and (L + S) else None
+        series.append(rec)
+    return {"as_of": last.strftime("%Y-%m-%d"), "prev": prev.strftime("%Y-%m-%d") if prev is not None else None,
+            "participants": table, "series": series}
+
+
+def load_fii_cash(raw_dir: Path):
+    """Provisional cash-market FII/DII net buy/sell, accumulated from daily snapshots (NSE shows only the latest day)."""
+    rows = {}
+    for f in sorted(raw_dir.glob("fiidii_cash_*.json")):
+        try:
+            for e in json.loads(f.read_text()):
+                cat = str(e.get("category", "")).strip().upper()
+                who = "fii" if cat.startswith("FII") else "dii" if cat.startswith("DII") else None
+                dte = pd.to_datetime(str(e.get("date", "")).strip(), format="%d-%b-%Y", errors="coerce")
+                if who is None or pd.isna(dte):
+                    continue
+                num = lambda k: float(str(e.get(k, "0")).replace(",", "") or 0)
+                r = rows.setdefault(dte.strftime("%Y-%m-%d"), {"date": dte.strftime("%Y-%m-%d")})
+                r[who + "_buy"], r[who + "_sell"], r[who + "_net"] = num("buyValue"), num("sellValue"), num("netValue")
+        except Exception as e:
+            print("fii cash file unreadable:", f.name, e)
+    return sorted(rows.values(), key=lambda r: r["date"], reverse=True)[:90]
+
+
 # ---------------------------------------------------------------- indicators
 def rsi(close: pd.Series, n=14):
     d = close.diff()
@@ -199,7 +367,7 @@ def rsi(close: pd.Series, n=14):
     return 100 - 100 / (1 + rs)
 
 
-def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict, sector_map: dict, member: dict, deals: pd.DataFrame):
+def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict, sector_map: dict, member: dict, deals: pd.DataFrame, deliv: dict):
     asof = cm["date"].max()
     recent = deals[deals["date"] >= asof - pd.Timedelta(days=7)] if len(deals) else deals
     rows = []
@@ -241,6 +409,8 @@ def build_screener(cm: pd.DataFrame, universe: set, oi_map: dict, sector_map: di
             r["bulk_net_cr"] = round(float(dd[dd.side == "BUY"].value_cr.sum() - dd[dd.side == "SELL"].value_cr.sum()), 2)
         else:
             r["bulk_net_cr"] = None
+        r["deliv_pct"], r["deliv_avg20"], r["deliv_x"] = None, None, None
+        r.update(deliv.get(sym, {}))
         o_ = oi_map.get(sym, {})
         for k in ("oi", "oi_pct", "buildup", "pcr", "max_pain", "support", "resistance", "lot"):
             r[k] = o_.get(k)
@@ -430,13 +600,23 @@ def main():
     universe = {r["sym"] for r in stock_oi}
     sector_map, member = load_reference(raw)
     deals = load_deals(raw)
-    screener = build_screener(cm, universe, {r["sym"]: r for r in stock_oi}, sector_map, member, deals)
+    deliv, deliv_date = build_delivery(raw, universe)
+    screener = build_screener(cm, universe, {r["sym"]: r for r in stock_oi}, sector_map, member, deals, deliv)
+    fii_deriv = build_participants(raw)
+    fii_cash = load_fii_cash(raw)
+    ref_files = [f for f in raw.glob("ref_*.csv")]
+    ref_updated = max((dt.datetime.fromtimestamp(f.stat().st_mtime, dt.timezone.utc) for f in ref_files), default=None)
     sectors = build_sectors(screener)
     OUT.mkdir(parents=True, exist_ok=True)
     meta = {"as_of": last.strftime("%Y-%m-%d"), "days_of_history": len(dates),
             "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
             "source": "NSE end-of-day bhavcopy (public files)",
-            "sectors_available": bool(sector_map), "deal_days": int(deals["date"].nunique()) if len(deals) else 0}
+            "sectors_available": bool(sector_map), "deal_days": int(deals["date"].nunique()) if len(deals) else 0,
+            "deals_latest": deals["date"].max().strftime("%Y-%m-%d") if len(deals) else None,
+            "deliv_date": deliv_date.strftime("%Y-%m-%d") if deliv_date is not None else None,
+            "fii_deriv_date": fii_deriv["as_of"] if fii_deriv else None,
+            "fii_cash_date": fii_cash[0]["date"] if fii_cash else None, "fii_cash_days": len(fii_cash),
+            "ref_updated": ref_updated.strftime("%Y-%m-%d") if ref_updated else None}
     dump = lambda name, obj: (OUT / name).write_text(json.dumps(obj, separators=(",", ":")))
     dump("meta.json", meta)
     dump("screener.json", screener)
@@ -444,8 +624,11 @@ def main():
     dump("oi_indices.json", indices)
     dump("sectors.json", sectors)
     dump("deals.json", deals_json(deals))
+    dump("fii_deriv.json", fii_deriv or {})
+    dump("fii_cash.json", fii_cash)
     print(f"as of {meta['as_of']}: {len(screener)} stocks, {len(sectors)} sectors, {len(deals)} deals, "
-          f"{len(indices)} indices, {len(dates)} days history")
+          f"{len(indices)} indices, {len(dates)} days history, delivery for {len(deliv)} stocks, "
+          f"FII/DII F&O {'yes' if fii_deriv else 'no'}, cash days {len(fii_cash)}")
 
 
 if __name__ == "__main__":
