@@ -332,11 +332,45 @@
     return out;
   }
 
+  /** Splits a multi-line scan into conditions. One condition per line; a line that starts or ends with
+      and/or/not/an operator/an open bracket continues the previous one. "#" starts a comment.
+      A line "# match any" switches from all-conditions-must-hold to any-condition. */
+  function splitScan(text) {
+    let mode = 'all'; const parts = []; let buf = null;
+    const lines = String(text).split(/\r?\n/);
+    lines.forEach((raw, n) => {
+      const d = /^\s*#\s*match\s+(all|any)\s*$/i.exec(raw);
+      if (d) { mode = d[1].toLowerCase(); return; }
+      const t = raw.replace(/#.*$/, '').trim(); if (!t) return;
+      const cont = buf && (/(^|\s)(and|or|not)$|[-+*\/(,<>=!]$/i.test(buf.text) || /^(and|or)(\s|$)|^[)*\/,]/i.test(t));
+      if (cont) buf.text += ' ' + t; else { buf = { text: t, line: n + 1 }; parts.push(buf); }
+    });
+    return { mode, parts };
+  }
+
   function compile(text) {
-    const ast = parse(text);
-    // dry run on a tiny fake stock so unknown periods etc. fail with a message before scanning thousands of rows
-    const z = new Float64Array(60).fill(1); evaluate(ast, { o: z, h: z, l: z, c: z, v: z });
-    return { ast, text };
+    const { mode, parts } = splitScan(text);
+    if (!parts.length) throw new ScanError('Type a scan first.');
+    const z = new Float64Array(60).fill(1), done = [];
+    for (const part of parts) {
+      try {
+        const ast = parse(part.text);
+        // dry run on a tiny fake stock so unknown periods etc. fail with a message before scanning thousands of rows
+        evaluate(ast, { o: z, h: z, l: z, c: z, v: z });
+        done.push({ text: part.text, ast, line: part.line });
+      } catch (e) {
+        if (e instanceof ScanError) { if (parts.length > 1) e.message = 'Condition ' + (done.length + 1) + ': ' + e.message; e.src = part.text; }
+        throw e;
+      }
+    }
+    let ast = done[0].ast;
+    for (let k = 1; k < done.length; k++) ast = { t: mode === 'any' ? 'or' : 'and', a: ast, b: done[k].ast };
+    return { ast, text, parts: done, mode };
+  }
+
+  /** How many of `stocks` satisfy each condition on session idx (for the per-condition counts). */
+  function countEach(compiled, stocks, idx) {
+    return compiled.parts.map(p => { let n = 0; for (const s of stocks) { const i = idx == null ? s.c.length - 1 : idx; if (evaluate(p.ast, s)[i] > 0 && fin(s.c[i])) n++; } return n; });
   }
 
   /** Returns [{stock, i}] for every stock where the query is true on session index `idx` (default: last). */
@@ -366,6 +400,6 @@
     ['Liquid and trending up', 'sma(close,20) * sma(volume,20) > 10cr and close > sma(close,50)'],
   ];
 
-  const api = { compile, scan, prepare, parse, evaluate, resample, getTf, sma, ema, rsi, atr, rmax, rmin, stdev, ScanError, EXAMPLES, FUNCS };
+  const api = { compile, countEach, splitScan, scan, prepare, parse, evaluate, resample, getTf, sma, ema, rsi, atr, rmax, rmin, stdev, ScanError, EXAMPLES, FUNCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MHScan = api;
 })(typeof window !== 'undefined' ? window : globalThis);

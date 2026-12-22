@@ -9,6 +9,23 @@
   let rows = [], sort = { k: 'chg', dir: -1 }, lastQ = '', view = 'table', gridN = 24;
   let btResult = null;
 
+  /* ---------- the scan text box (the "match any" choice travels with the text as a first line) ---------- */
+  const getQ = () => { const t = $('#sq').value.trim(); return t && $('#smode').value === 'any' ? '# match any\n' + t : t; };
+  function setQ(text) {
+    const m = /^\s*#\s*match\s+(all|any)\s*(\r?\n|$)/i.exec(text || '');
+    $('#smode').value = m ? m[1].toLowerCase() : 'all';
+    $('#sq').value = (m ? text.slice(m[0].length) : text || '').replace(/\s+$/, ''); grow();
+  }
+  const grow = () => { const t = $('#sq'); t.rows = Math.max(3, Math.min(10, t.value.split('\n').length + 1)); };
+  const ADD = [
+    ['Price above 50-day average', 'close > sma(close,50)'], ['Price above 200-day average', 'close > sma(close,200)'],
+    ['Price between ₹100 and ₹1,000', 'close > 100\nclose < 1000'], ['Up 2% or more today', 'change(1) >= 2'],
+    ['Volume 2× the 20-day average', 'volume > 2 * sma(volume,20)'], ['Traded value above ₹10 crore a day', 'sma(close,20) * sma(volume,20) > 10cr'],
+    ['RSI above 60', 'rsi(14) > 60'], ['RSI below 30', 'rsi(14) < 30'], ['MACD above its signal line', 'macd(12,26,9) > macd_signal(12,26,9)'],
+    ['Within 3% of 52-week high', 'close >= 0.97 * max(250, high)'], ['Weekly trend up', 'weekly close > weekly sma(close,10)'],
+    ['Gap up of 2% or more', 'open > 1 day ago high * 1.02'], ['Inside day', 'high < 1 day ago high and low > 1 day ago low'],
+  ];
+
   /* ---------- data ---------- */
   function ensureData() {
     if (H) return Promise.resolve();
@@ -30,7 +47,8 @@
     return loading;
   }
 
-  function showErr(sel, msg, pos, q) {
+  function showErr(sel, msg, pos, q, src) {
+    if (src) q = src;
     const el = $(sel);
     if (!msg) { el.hidden = true; return; }
     let html = esc(msg);
@@ -40,23 +58,32 @@
 
   /* ---------- scan ---------- */
   async function run() {
-    const q = $('#sq').value.trim(); lastQ = q;
+    const q = getQ(); lastQ = q;
     try { await ensureData(); } catch (e) { return; }
     let compiled;
-    try { compiled = E.compile(q); } catch (e) { showErr('#serr', e.message, e.pos, q); rows = []; renderResults(); return; }
+    try { compiled = E.compile(q); } catch (e) { showErr('#serr', e.message, e.pos, q, e.src); rows = []; renderResults(); return; }
     showErr('#serr', null);
     const back = +$('#sday').value || 0, onlyFno = $('#suni').value === 'fno';
     const t0 = performance.now(), pool = onlyFno ? stocks.filter(s => fno.has(s.sym)) : stocks;
     const i = stocks[0].c.length - 1 - back;
     let hits;
-    try { hits = E.scan(compiled, pool, i); } catch (e) { showErr('#serr', e.message, e.pos, q); return; }
+    try { hits = E.scan(compiled, pool, i); } catch (e) { showErr('#serr', e.message, e.pos, q, e.src); return; }
     rows = hits.map(s => {
       const c = s.c[i], p = s.c[i - 1], v = s.v[i];
       return { sym: s.sym, close: c, chg: fin(p) && p ? (c / p - 1) * 100 : NaN, vol: v, val: fin(v) ? c * v / 1e7 : NaN, fno: fno.has(s.sym), s, i };
     });
     gridN = 24;
+    renderConds(compiled, pool, i);
     $('#sstatus').textContent = `${rows.length} of ${pool.length} stocks match · ${Math.round(performance.now() - t0)} ms · session ${H.dates[i]}`;
     renderResults();
+  }
+
+  function renderConds(compiled, pool, i) {
+    const el = $('#sconds');
+    if (compiled.parts.length < 2) { el.hidden = true; return; }
+    const counts = E.countEach(compiled, pool, i), tot = pool.length || 1;
+    el.innerHTML = `<div class="mut sm">Stocks passing each condition (${compiled.mode === 'any' ? 'any one is enough' : 'all must pass'}):</div>` + compiled.parts.map((p, k) => `<div class="cnd"><code title="${esc(p.text)}">${esc(p.text)}</code><span class="cbar"><i style="width:${Math.max(1, counts[k] / tot * 100).toFixed(1)}%"></i></span><b>${counts[k]}</b></div>`).join('');
+    el.hidden = false;
   }
 
   const COLS = [['sym', 'Stock', 0], ['close', 'Close', 1], ['chg', 'Change %', 1], ['vol', 'Volume', 1], ['val', 'Value ₹ cr', 1], ['fno', 'F&O', 1]];
@@ -165,7 +192,7 @@
   }
 
   function share() {
-    const q = $('#sq').value.trim(); if (!q) return;
+    const q = getQ(); if (!q) return;
     history.replaceState(null, '', '#q=' + btoa(unescape(encodeURIComponent(q))));
     const url = location.href;
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('#sstatus').textContent = 'Link copied.'; }, () => { prompt('Copy this link:', url); });
@@ -179,8 +206,8 @@
     const q = $('#bq').value.trim(), xq = $('#bexit').value.trim();
     try { await ensureData(); } catch (e) { return; }
     let entry, exit = null;
-    try { entry = E.compile(q); } catch (e) { showErr('#berr', e.message, e.pos, q); return; }
-    try { if (xq) exit = E.compile(xq); } catch (e) { showErr('#berr', 'Exit rule: ' + e.message, e.pos, xq); return; }
+    try { entry = E.compile(q); } catch (e) { showErr('#berr', e.message, e.pos, q, e.src); return; }
+    try { if (xq) exit = E.compile(xq); } catch (e) { showErr('#berr', 'Exit rule: ' + e.message, e.pos, xq, e.src); return; }
     showErr('#berr', null);
     const hold = Math.max(1, Math.min(250, Math.round(num('#bhold') || 5))), N = H.dates.length;
     const per = $('#bper').value, from = per === 'all' ? 0 : Math.max(0, N - +per);
@@ -188,7 +215,7 @@
     $('#bstatus').textContent = 'Running…'; await new Promise(r => setTimeout(r, 20));
     const t0 = performance.now(); let res;
     try { res = BT.run(pool, entry, { entry: $('#bentry').value, hold, stop: num('#bstop'), target: num('#btgt'), exit, cost: num('#bcost') == null ? 0.2 : num('#bcost'), from, dropGaps: $('#bgap').checked }); }
-    catch (e) { showErr('#berr', e.message, e.pos, q); $('#bstatus').textContent = ''; return; }
+    catch (e) { showErr('#berr', e.message, e.pos, q, e.src); $('#bstatus').textContent = ''; return; }
     btResult = res; tradeShow = 100;
     $('#bstatus').textContent = `${res.stats.n || 0} trades · ${Math.round(performance.now() - t0)} ms` + (res.open ? ` · ${res.open} still open` : '') + (res.dropped ? ` · ${res.dropped} skipped (more than 35% move in a day)` : '');
     renderBacktest();
@@ -247,13 +274,19 @@
   function init() {
     if (!$('#scanner')) return;
     $('#sex').innerHTML = E.EXAMPLES.map((e, i) => `<button class="chip" data-ex="${i}">${esc(e[0])}</button>`).join('');
-    $('#sex').addEventListener('click', e => { const i = e.target.dataset.ex; if (i != null) { $('#sq').value = E.EXAMPLES[i][1]; run(); } });
+    $('#sex').addEventListener('click', e => { const i = e.target.dataset.ex; if (i != null) { setQ(E.EXAMPLES[i][1]); run(); } });
+    $('#sadd').innerHTML += ADD.map((a, i) => `<option value="${i}">${esc(a[0])}</option>`).join('');
+    $('#sadd').addEventListener('change', e => {
+      const a = ADD[+e.target.value]; e.target.value = ''; if (!a) return;
+      const t = $('#sq'); t.value = (t.value.trim() ? t.value.replace(/\s+$/, '') + '\n' : '') + a[1]; grow(); t.focus();
+    });
+    $('#sq').addEventListener('input', grow); $('#smode').addEventListener('change', () => { if ($('#sq').value.trim()) run(); });
     $('#srun').addEventListener('click', run);
     $('#sq').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
     $('#sday').addEventListener('change', run); $('#suni').addEventListener('change', run);
     $('#sshare').addEventListener('click', share); $('#scsv').addEventListener('click', csv);
     $('#ssave').addEventListener('click', () => {
-      const q = $('#sq').value.trim(); if (!q) return;
+      const q = getQ(); if (!q) return;
       const name = (prompt('Name for this scan:', '') || '').trim().slice(0, 40); if (!name) return;
       const a = getSaved().filter(x => x.name !== name); a.push({ name, q }); putSaved(a); renderSaved();
     });
@@ -261,11 +294,11 @@
       const a = getSaved();
       if (e.target.dataset.del != null) { a.splice(+e.target.dataset.del, 1); putSaved(a); renderSaved(); checkAlerts(); e.stopPropagation(); return; }
       if (e.target.dataset.watch != null) { const w = a[+e.target.dataset.watch]; w.watch = !w.watch; putSaved(a); renderSaved(); checkAlerts(); e.stopPropagation(); return; }
-      const c = e.target.closest('[data-load]'); if (c) { $('#sq').value = a[+c.dataset.load].q; run(); }
+      const c = e.target.closest('[data-load]'); if (c) { setQ(a[+c.dataset.load].q); run(); }
     });
     $('#salerts').addEventListener('click', e => {
       if (e.target.id === 'snotify') Notification.requestPermission().then(() => checkAlerts());
-      if (e.target.dataset.runsaved) { e.preventDefault(); const w = getSaved().find(x => x.name === e.target.dataset.runsaved); if (w) { $('#sq').value = w.q; run(); } }
+      if (e.target.dataset.runsaved) { e.preventDefault(); const w = getSaved().find(x => x.name === e.target.dataset.runsaved); if (w) { setQ(w.q); run(); } }
     });
     function openFromRows(sym) {
       const list = sorted(), pos = list.findIndex(x => x.sym === sym); if (pos < 0) return;
@@ -290,9 +323,9 @@
     document.querySelectorAll('#subnav [data-sub]').forEach(b => b.addEventListener('click', () => {
       document.querySelectorAll('#subnav [data-sub]').forEach(x => x.classList.toggle('on', x === b));
       $('#subscan').hidden = b.dataset.sub !== 'scan'; $('#subbt').hidden = b.dataset.sub !== 'bt';
-      if (b.dataset.sub === 'bt') { if (!$('#bq').value.trim()) $('#bq').value = $('#sq').value.trim(); ensureData().catch(() => {}); }
+      if (b.dataset.sub === 'bt') { if (!$('#bq').value.trim()) $('#bq').value = getQ(); ensureData().catch(() => {}); }
     }));
-    $('#buse').addEventListener('click', () => { $('#bq').value = $('#sq').value.trim(); });
+    $('#buse').addEventListener('click', () => { $('#bq').value = getQ(); });
     $('#bexamples').innerHTML = E.EXAMPLES.slice(0, 6).map((e, i) => `<button class="chip" data-bex="${i}">${esc(e[0])}</button>`).join('');
     $('#bexamples').addEventListener('click', e => { if (e.target.dataset.bex != null) $('#bq').value = E.EXAMPLES[+e.target.dataset.bex][1]; });
     $('#brun').addEventListener('click', runBacktest);
@@ -305,7 +338,7 @@
     document.querySelector('#nav').addEventListener('click', e => { if (e.target.dataset.t === 'scanner') ensureData().catch(() => {}); });
     renderSaved(); renderResults(); checkAlerts();
     const m = location.hash.match(/^#q=(.+)/);
-    if (m) { try { $('#sq').value = decodeURIComponent(escape(atob(m[1]))); window.showTab('scanner'); run(); } catch (e) {} }
+    if (m) { try { setQ(decodeURIComponent(escape(atob(m[1])))); window.showTab('scanner'); run(); } catch (e) {} }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

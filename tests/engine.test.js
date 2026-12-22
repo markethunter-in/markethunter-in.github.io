@@ -92,3 +92,23 @@ console.log('engine tests passed:',n);
   bad('weekly (monthly close) > 1',/nested/);
 }
 console.log('timeframe tests passed');
+// ---- multi-line scans
+{
+  const st=mk(lin);
+  const sc=(q,s=st)=>M.scan(M.compile(q),[s]).length===1;
+  ok(sc('close > 5\nvolume > 100\n# a comment\nclose < 100'),'lines are ANDed');
+  ok(!sc('close > 5\nclose < 10'),'all must hold');
+  ok(sc('# match any\nclose < 10\nclose > 20'),'any mode');
+  ok(!sc('# match all\nclose < 10\nclose > 20'),'explicit all');
+  ok(sc('close > 5 and\nvolume > 100'),'trailing and continues');
+  ok(sc('close > 5\nand volume > 100'),'leading and continues');
+  ok(sc('close >\n 5'),'trailing operator continues');
+  ok(sc('close > 5 # note\n\n\nvolume > 100'),'blank lines and inline comments');
+  const c=M.compile('close > 5\nclose < 10\nvolume > 1');
+  ok(c.parts.length===3&&c.mode==='all','parts');
+  ok(JSON.stringify(M.countEach(c,[st]))==='[1,0,1]','countEach');
+  try{M.compile('close > 5\nclos < 3');ok(false,'x');}catch(e){ok(/Condition 2/.test(e.message)&&e.src==='clos < 3','error names condition: '+e.message);}
+  try{M.compile('clos < 3');}catch(e){ok(!/Condition/.test(e.message),'single line has no prefix');}
+  ok(sc('# only a comment\nclose > 1'),'comment-only line ignored');
+}
+console.log('multi-line tests passed');

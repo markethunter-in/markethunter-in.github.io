@@ -14,7 +14,7 @@
 .err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 @media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
 #schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
-.help td{white-space:normal;text-align:left;vertical-align:top}
+#sconds{margin-top:10px}.cnd{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.cnd code{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.cbar{flex:1;height:6px;background:var(--pill);border-radius:3px;min-width:40px}.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}.help td{white-space:normal;text-align:left;vertical-align:top}
 
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -111,7 +111,12 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   <div class="card">
     <h3 style="margin-top:0">Scanner <span class="pill">type your own scan</span></h3>
     <div class="chips" id="sex"></div>
-    <textarea id="sq" rows="3" spellcheck="false" placeholder="close > sma(close,20) and volume > 2 * sma(volume,20)"></textarea>
+    <textarea id="sq" rows="3" spellcheck="false" placeholder="One condition per line. For example:&#10;close > sma(close,50)&#10;volume > 2 * sma(volume,20)&#10;rsi(14) > 60"></textarea>
+    <div class="row" style="margin:8px 0 0">
+      <label class="sm">Match <select id="smode"><option value="all">all conditions</option><option value="any">any one condition</option></select></label>
+      <select id="sadd" class="sm"><option value="">+ Add a condition…</option></select>
+      <span class="mut sm">One condition per line. Lines starting with # are notes.</span>
+    </div>
     <div id="serr" class="err" hidden></div>
     <div class="row" style="margin-top:10px">
       <button class="btn pri" id="srun">Run scan</button>
@@ -121,6 +126,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
       <span class="mut sm" id="sstatus"></span>
     </div>
     <div class="row" id="ssaved" style="margin:0"></div>
+    <div id="sconds" hidden></div>
   </div>
   <div class="card">
     <div class="row" id="sviews" hidden><button class="chip on" id="vtable">Table</button><button class="chip" id="vgrid">Charts</button></div>
@@ -158,7 +164,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   </div>
   <div class="card help">
     <h3 style="margin-top:0">How to write a scan</h3>
-    <p class="sm">A scan is a yes/no rule. Stocks for which the rule is true on the chosen session are listed. Press Ctrl+Enter (or Cmd+Enter) to run.</p>
+    <p class="sm">A scan is a yes/no rule. Stocks for which the rule is true on the chosen session are listed. Press Ctrl+Enter (or Cmd+Enter) to run. <b>Several conditions:</b> write each on its own line, or pick one from "+ Add a condition". A stock must pass all of them, or choose "any one condition". After a run you can see how many stocks pass each line, which helps you find the condition that is too strict.</p>
     <table style="min-width:0"><tbody>
       <tr><td><b>Prices</b></td><td><code>open</code> <code>high</code> <code>low</code> <code>close</code> <code>volume</code> (today's values)</td></tr>
       <tr><td><b>Earlier days</b></td><td><code>1 day ago close</code>, <code>5 days ago volume</code>, <code>1 day ago sma(close,20)</code>. <code>prev close</code> means 1 day ago.</td></tr>
