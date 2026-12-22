@@ -14,17 +14,51 @@
   function setQ(text) {
     const m = /^\s*#\s*match\s+(all|any)\s*(\r?\n|$)/i.exec(text || '');
     $('#smode').value = m ? m[1].toLowerCase() : 'all';
-    $('#sq').value = (m ? text.slice(m[0].length) : text || '').replace(/\s+$/, ''); grow();
+    $('#sq').value = (m ? text.slice(m[0].length) : text || '').replace(/\s+$/, ''); grow(); renderRules();
   }
   const grow = () => { const t = $('#sq'); t.rows = Math.max(3, Math.min(10, t.value.split('\n').length + 1)); };
-  const ADD = [
-    ['Price above 50-day average', 'close > sma(close,50)'], ['Price above 200-day average', 'close > sma(close,200)'],
-    ['Price between ₹100 and ₹1,000', 'close > 100\nclose < 1000'], ['Up 2% or more today', 'change(1) >= 2'],
-    ['Volume 2× the 20-day average', 'volume > 2 * sma(volume,20)'], ['Traded value above ₹10 crore a day', 'sma(close,20) * sma(volume,20) > 10cr'],
-    ['RSI above 60', 'rsi(14) > 60'], ['RSI below 30', 'rsi(14) < 30'], ['MACD above its signal line', 'macd(12,26,9) > macd_signal(12,26,9)'],
-    ['Within 3% of 52-week high', 'close >= 0.97 * max(250, high)'], ['Weekly trend up', 'weekly close > weekly sma(close,10)'],
-    ['Gap up of 2% or more', 'open > 1 day ago high * 1.02'], ['Inside day', 'high < 1 day ago high and low > 1 day ago low'],
+  const RULES = [
+    ['Trend', [
+      ['Price is above its 50-day average', 'close > sma(close,50)'], ['Price is above its 200-day average', 'close > sma(close,200)'],
+      ['Price just crossed above its 20-day average', 'close crosses above sma(close,20)'], ['Price just crossed below its 20-day average', 'close crosses below sma(close,20)'],
+      ['Golden cross: 50-day average rose above 200-day', 'sma(close,50) crosses above sma(close,200)'], ['Death cross: 50-day average fell below 200-day', 'sma(close,50) crosses below sma(close,200)'],
+      ['Weekly trend is up', 'weekly close > weekly sma(close,10)']]],
+    ['Momentum', [
+      ['RSI above 60 (strong)', 'rsi(14) > 60'], ['RSI below 30 (oversold)', 'rsi(14) < 30'], ['RSI just rose back above 30', 'rsi(14) crosses above 30'],
+      ['MACD turned bullish', 'macd(12,26,9) crosses above macd_signal(12,26,9)'], ['MACD turned bearish', 'macd(12,26,9) crosses below macd_signal(12,26,9)'],
+      ['Up 2% or more today', 'change(1) >= 2'], ['Down 2% or more today', 'change(1) <= -2'],
+      ['Closed higher 3 days in a row', 'close > 1 day ago close and 1 day ago close > 2 days ago close and 2 days ago close > 3 days ago close']]],
+    ['Volume', [
+      ['Volume is 2× the 20-day average', 'volume > 2 * sma(volume,20)'], ['Volume is 3× the 20-day average', 'volume > 3 * sma(volume,20)'],
+      ['Trades over ₹10 crore a day', 'sma(close,20) * sma(volume,20) > 10cr']]],
+    ['Price and breakouts', [
+      ['Price between ₹100 and ₹1,000', 'close > 100 and close < 1000'], ['Price under ₹100', 'close < 100'], ['Price over ₹1,000', 'close > 1000'],
+      ['Broke above its 20-day high', 'close > 1 day ago max(20, high)'], ['Within 3% of its 52-week high', 'close >= 0.97 * max(250, high)'],
+      ['Within 10% of its 52-week low', 'close <= 1.1 * min(250, low)'], ['Closed above the upper Bollinger band', 'close > bb_upper(20,2)'],
+      ['Gapped up 2% or more', 'open > 1 day ago high * 1.02'], ['Gapped down 2% or more', 'open < 1 day ago low * 0.98']]],
+    ['Candles', [
+      ['Green candle (closed above open)', 'close > open'], ['Red candle (closed below open)', 'close < open'], ['Inside day', 'high < 1 day ago high and low > 1 day ago low']]],
   ];
+  const norm = t => t.replace(/\s+/g, ' ').trim();
+  const RULE_LABEL = new Map(); RULES.forEach(g => g[1].forEach(r => r[1].split('\n').forEach(l => { if (!RULE_LABEL.has(norm(l))) RULE_LABEL.set(norm(l), r[0]); })));
+  let counts = new Map();
+  const curParts = () => E.splitScan($('#sq').value).parts.map(p => p.text);
+  function setLines(a) { $('#sq').value = a.join('\n'); grow(); renderRules(); run(); }
+  function toggleRule(q) {
+    const want = q.split('\n'), cur = curParts(), has = l => cur.some(c => norm(c) === norm(l));
+    if (want.every(has)) setLines(cur.filter(c => !want.some(l => norm(l) === norm(c))));
+    else setLines(cur.concat(want.filter(l => !has(l))));
+  }
+  function renderRules() {
+    const cur = curParts(), mode = $('#smode').value;
+    $('#rulepick').innerHTML = RULES.map((g, gi) => `<div class="gl">${g[0]}</div><div class="chips">${g[1].map((r, ri) => {
+      const on = r[1].split('\n').every(l => cur.some(c => norm(c) === norm(l)));
+      return `<button class="chip${on ? ' sel' : ''}" data-r="${gi}.${ri}">${on ? '✓ ' : '+ '}${esc(r[0])}</button>`; }).join('')}</div>`).join('');
+    $('#rules').innerHTML = cur.length ? cur.map((c, i) => `<div class="rule"><div class="rt"><div>${esc(RULE_LABEL.get(norm(c)) || 'Your own rule')}${counts.has(c) ? ` <span class="pill">${counts.get(c)} stocks</span>` : ''}</div><div class="rc" title="${esc(c)}">${esc(c)}</div></div><button data-rm="${i}" title="Remove this rule">✕</button></div>`).join('')
+      : '<div class="mut sm">No rules yet. Click a rule above to start.</div>';
+    $('#segmode').hidden = cur.length < 2; $('#sclear').hidden = !cur.length;
+    document.querySelectorAll('#segmode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  }
 
   /* ---------- data ---------- */
   function ensureData() {
@@ -59,6 +93,7 @@
   /* ---------- scan ---------- */
   async function run() {
     const q = getQ(); lastQ = q;
+    if (!$('#sq').value.trim()) { showErr('#serr', null); rows = []; counts = new Map(); renderResults(); renderRules(); $('#sstatus').textContent = H ? `${stocks.length} stocks ready · ${H.dates.length} sessions up to ${H.dates[H.dates.length - 1]}` : ''; return; }
     try { await ensureData(); } catch (e) { return; }
     let compiled;
     try { compiled = E.compile(q); } catch (e) { showErr('#serr', e.message, e.pos, q, e.src); rows = []; renderResults(); return; }
@@ -79,11 +114,8 @@
   }
 
   function renderConds(compiled, pool, i) {
-    const el = $('#sconds');
-    if (compiled.parts.length < 2) { el.hidden = true; return; }
-    const counts = E.countEach(compiled, pool, i), tot = pool.length || 1;
-    el.innerHTML = `<div class="mut sm">Stocks passing each condition (${compiled.mode === 'any' ? 'any one is enough' : 'all must pass'}):</div>` + compiled.parts.map((p, k) => `<div class="cnd"><code title="${esc(p.text)}">${esc(p.text)}</code><span class="cbar"><i style="width:${Math.max(1, counts[k] / tot * 100).toFixed(1)}%"></i></span><b>${counts[k]}</b></div>`).join('');
-    el.hidden = false;
+    const c = E.countEach(compiled, pool, i); counts = new Map(compiled.parts.map((p, k) => [p.text, c[k]]));
+    renderRules();
   }
 
   const COLS = [['sym', 'Stock', 0], ['close', 'Close', 1], ['chg', 'Change %', 1], ['vol', 'Volume', 1], ['val', 'Value ₹ cr', 1], ['fno', 'F&O', 1]];
@@ -95,6 +127,7 @@
   function renderResults() {
     const r = sorted();
     $('#sviews').hidden = !rows.length;
+    const j = $('#sjump'); j.hidden = !rows.length; j.textContent = `See ${rows.length} matching stock${rows.length === 1 ? '' : 's'} ↓`;
     $('#tablewrapS').hidden = view !== 'table'; $('#sgridwrap').hidden = view !== 'grid';
     $('#vtable').classList.toggle('on', view === 'table'); $('#vgrid').classList.toggle('on', view === 'grid');
     const head = '<thead><tr><th>#</th>' + COLS.map(c => `<th data-k="${c[0]}" style="text-align:${c[2] ? 'right' : 'left'}">${c[1]}${sort.k === c[0] ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead>';
@@ -273,14 +306,12 @@
   /* ---------- init ---------- */
   function init() {
     if (!$('#scanner')) return;
-    $('#sex').innerHTML = E.EXAMPLES.map((e, i) => `<button class="chip" data-ex="${i}">${esc(e[0])}</button>`).join('');
-    $('#sex').addEventListener('click', e => { const i = e.target.dataset.ex; if (i != null) { setQ(E.EXAMPLES[i][1]); run(); } });
-    $('#sadd').innerHTML += ADD.map((a, i) => `<option value="${i}">${esc(a[0])}</option>`).join('');
-    $('#sadd').addEventListener('change', e => {
-      const a = ADD[+e.target.value]; e.target.value = ''; if (!a) return;
-      const t = $('#sq'); t.value = (t.value.trim() ? t.value.replace(/\s+$/, '') + '\n' : '') + a[1]; grow(); t.focus();
-    });
-    $('#sq').addEventListener('input', grow); $('#smode').addEventListener('change', () => { if ($('#sq').value.trim()) run(); });
+    $('#rulepick').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; const [g, r] = b.dataset.r.split('.'); toggleRule(RULES[+g][1][+r][1]); });
+    $('#rules').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; const cur = curParts(); cur.splice(+b.dataset.rm, 1); setLines(cur); });
+    $('#sjump').addEventListener('click', () => $('#sresults').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    $('#sclear').addEventListener('click', () => { $('#smode').value = 'all'; setLines([]); });
+    $('#segmode').addEventListener('click', e => { const m = e.target.dataset.m; if (!m) return; $('#smode').value = m; renderRules(); run(); });
+    $('#sq').addEventListener('input', () => { grow(); renderRules(); });
     $('#srun').addEventListener('click', run);
     $('#sq').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
     $('#sday').addEventListener('change', run); $('#suni').addEventListener('change', run);
@@ -326,8 +357,15 @@
       if (b.dataset.sub === 'bt') { if (!$('#bq').value.trim()) $('#bq').value = getQ(); ensureData().catch(() => {}); }
     }));
     $('#buse').addEventListener('click', () => { $('#bq').value = getQ(); });
-    $('#bexamples').innerHTML = E.EXAMPLES.slice(0, 6).map((e, i) => `<button class="chip" data-bex="${i}">${esc(e[0])}</button>`).join('');
-    $('#bexamples').addEventListener('click', e => { if (e.target.dataset.bex != null) $('#bq').value = E.EXAMPLES[+e.target.dataset.bex][1]; });
+    const WANT = ['Price just crossed above its 20-day average', 'Golden cross: 50-day average rose above 200-day', 'RSI just rose back above 30', 'MACD turned bullish', 'Broke above its 20-day high', 'Volume is 2× the 20-day average', 'Within 3% of its 52-week high', 'Price is above its 50-day average'];
+    const BX = [].concat(...RULES.map(g => g[1])).filter(r => WANT.includes(r[0]));
+    $('#bexamples').innerHTML = '<span class="mut sm">Click to add:</span> ' + BX.map((r, i) => `<button class="chip" data-bex="${i}">+ ${esc(r[0])}</button>`).join('') + ' <button class="btn ghost" id="bclear">Clear</button>';
+    $('#bexamples').addEventListener('click', e => {
+      if (e.target.id === 'bclear') { $('#bq').value = ''; return; }
+      const b = e.target.closest('[data-bex]'); if (!b) return;
+      const lines = BX[+b.dataset.bex][1].split('\n'), cur = $('#bq').value.split('\n').map(norm).filter(Boolean);
+      $('#bq').value = $('#bq').value.replace(/\s+$/, '') + (cur.length ? '\n' : '') + lines.filter(l => !cur.includes(norm(l))).join('\n');
+    });
     $('#brun').addEventListener('click', runBacktest);
     $('#bout').addEventListener('click', e => {
       const tr = e.target.closest('tr[data-tr]'); if (tr) { openTrade(+tr.dataset.tr); return; }
@@ -336,7 +374,7 @@
     });
 
     document.querySelector('#nav').addEventListener('click', e => { if (e.target.dataset.t === 'scanner') ensureData().catch(() => {}); });
-    renderSaved(); renderResults(); checkAlerts();
+    renderSaved(); renderRules(); renderResults(); checkAlerts();
     const m = location.hash.match(/^#q=(.+)/);
     if (m) { try { setQ(decodeURIComponent(escape(atob(m[1])))); window.showTab('scanner'); run(); } catch (e) {} }
   }

@@ -14,7 +14,7 @@
 .err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 @media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
 #schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
-#sconds{margin-top:10px}.cnd{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.cnd code{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.cbar{flex:1;height:6px;background:var(--pill);border-radius:3px;min-width:40px}.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}.help td{white-space:normal;text-align:left;vertical-align:top}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{border:0;background:var(--card);padding:5px 12px;cursor:pointer;font-size:12px}.seg button.on{background:var(--accent);color:#fff}.gl{font-size:12px;font-weight:700;color:var(--mute);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.4px}.yr{margin-top:12px;padding:10px;border-radius:10px;background:var(--hl)}.rule{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}.rule:last-child{border-bottom:0}.rule .rt{flex:1;min-width:0}.rule .rc{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Menlo,Consolas,monospace}.rule button{border:0;background:transparent;cursor:pointer;font-size:16px;color:var(--mute)}.chip.sel{background:var(--accent);color:#fff;border-color:var(--accent)}.cnd{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.cnd code{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.cbar{flex:1;height:6px;background:var(--pill);border-radius:3px;min-width:40px}.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}.help td{white-space:normal;text-align:left;vertical-align:top}
 
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -109,15 +109,16 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   <div class="card" id="salerts" hidden></div>
   <div id="subscan">
   <div class="card">
-    <h3 style="margin-top:0">Scanner <span class="pill">type your own scan</span></h3>
-    <div class="chips" id="sex"></div>
-    <textarea id="sq" rows="3" spellcheck="false" placeholder="One condition per line. For example:&#10;close > sma(close,50)&#10;volume > 2 * sma(volume,20)&#10;rsi(14) > 60"></textarea>
-    <div class="row" style="margin:8px 0 0">
-      <label class="sm">Match <select id="smode"><option value="all">all conditions</option><option value="any">any one condition</option></select></label>
-      <select id="sadd" class="sm"><option value="">+ Add a condition…</option></select>
-      <span class="mut sm">One condition per line. Lines starting with # are notes.</span>
+    <h3 style="margin-top:0">Scanner <span class="pill">click rules to find stocks</span></h3>
+    <p class="sm mut" style="margin-top:0"><b>1.</b> Click the rules you want. <b>2.</b> The matching stocks appear below. Click a rule again to remove it.</p>
+    <div id="rulepick"></div>
+    <div class="yr">
+      <div class="row" style="margin-bottom:4px"><b>Your rules</b>
+        <span class="seg" id="segmode" hidden><button data-m="all" class="on">Stock must match all</button><button data-m="any">Any one is enough</button></span>
+        <button class="btn ghost" id="sclear" hidden>Clear all</button><button class="btn pri" id="sjump" hidden></button></div>
+      <div id="rules"></div>
     </div>
-    <div id="serr" class="err" hidden></div>
+    <select id="smode" hidden><option value="all">all</option><option value="any">any</option></select>
     <div class="row" style="margin-top:10px">
       <button class="btn pri" id="srun">Run scan</button>
       <select id="sday" title="Which session to scan"><option value="0">Latest session</option></select>
@@ -126,9 +127,13 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
       <span class="mut sm" id="sstatus"></span>
     </div>
     <div class="row" id="ssaved" style="margin:0"></div>
-    <div id="sconds" hidden></div>
+    <div id="serr" class="err" hidden></div>
+    <details id="adv" style="margin-top:10px"><summary class="sm" style="cursor:pointer">Advanced: write or edit rules as text</summary>
+      <p class="sm mut">One rule per line. Rules you click above appear here as text, and you can type your own. See "How to write a scan" at the bottom of the page.</p>
+      <textarea id="sq" rows="3" spellcheck="false" placeholder="close > sma(close,50)&#10;volume > 2 * sma(volume,20)&#10;rsi(14) > 60"></textarea>
+    </details>
   </div>
-  <div class="card">
+  <div class="card" id="sresults">
     <div class="row" id="sviews" hidden><button class="chip on" id="vtable">Table</button><button class="chip" id="vgrid">Charts</button></div>
     <div class="tablewrap" id="tablewrapS"><table id="tScan"></table></div>
     <div id="sgridwrap" hidden><div class="ggrid" id="sgrid"></div><div style="text-align:center;margin-top:10px"><button class="btn" id="smore" hidden>Show more charts</button></div></div>
@@ -139,7 +144,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     <h3 style="margin-top:0">Backtest <span class="pill">test a scan on past data</span></h3>
     <p class="sm mut" style="margin-top:0">Pick a scan as your entry rule. The backtest goes back through history, "buys" every time the rule was true, and "sells" after the holding time, a stop-loss, a target, or an exit rule. It shows how those past trades turned out. Past results do not predict future results.</p>
     <div class="chips" id="bexamples"></div>
-    <label class="sm">Entry scan <button class="btn ghost" id="buse">Use the scan from the Scan page</button></label>
+    <label class="sm">Entry rules (one per line, all must be true) <button class="btn ghost" id="buse">Use the rules from the Scan page</button></label>
     <textarea id="bq" rows="2" spellcheck="false" placeholder="close crosses above sma(close,20) and volume > 2 * sma(volume,20)"></textarea>
     <div class="grid2">
       <label class="sm">Buy at<select id="bentry"><option value="open">Next session's open</option><option value="close">Close of the signal day</option></select></label>
