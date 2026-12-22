@@ -584,7 +584,7 @@ def build_oi(fo: pd.DataFrame, last_date):
 
 
 # -------------------------------------------------------------------- main
-def build_history(cm: pd.DataFrame, symbols: set, n: int = 260):
+def build_history(cm: pd.DataFrame, symbols: set, n: int = 500):
     """Compact daily OHLCV history for the browser scanner (columnar, last n sessions, null where a stock had no trade)."""
     dates = sorted(cm["date"].unique())[-n:]
     d = cm[cm["date"].isin(dates) & cm["sym"].isin(symbols)].drop_duplicates(["date", "sym"], keep="first")

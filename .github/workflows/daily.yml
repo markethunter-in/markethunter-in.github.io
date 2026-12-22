@@ -30,7 +30,7 @@ jobs:
           key: raw-${{ github.run_id }}
           restore-keys: raw-
       - name: Build data (about 420 days of history; only new days are downloaded)
-        run: python pipeline/build.py --backfill 420
+        run: python pipeline/build.py --backfill 800
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

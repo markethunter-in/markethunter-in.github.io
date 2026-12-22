@@ -54,7 +54,7 @@ ok(run('change(5) > 19.9 and change(5) < 20.1',mk(lin)),'change%');
 // NaN safe: not enough history
 ok(!run('sma(close,200) > 0',mk(lin)),'insufficient history false');
 // errors
-const bad=(q,re)=>{try{M.compile(q);ok(false,'should fail: '+q);}catch(e){ok(e instanceof M.ScanError&&re.test(e.message),q+' -> '+e.message);}};
+var bad=(q,re)=>{try{M.compile(q);ok(false,'should fail: '+q);}catch(e){ok(e instanceof M.ScanError&&re.test(e.message),q+' -> '+e.message);}};
 bad('',/Type a scan/);
 bad('close >',/ends too early/);
 bad('close > > 3',/Unexpected/);
@@ -70,3 +70,25 @@ bad('close $ 3',/Unexpected character/);
 bad('sma > 3',/is a function/);
 bad('x'.repeat(2100),/too long/);
 console.log('engine tests passed:',n);
+// ---- timeframes
+{
+  // 3 weeks of weekdays: Mon 2026-11-02 .. Fri 2026-11-20 (15 days); close rises 1/day
+  const dates=[];for(let d=new Date('2026-11-02T00:00:00Z');dates.length<15;d=new Date(d.getTime()+864e5)){if(d.getUTCDay()%6)dates.push(d.toISOString().slice(0,10));}
+  const c=Array.from({length:15},(_,i)=>100+i);
+  const st={sym:'W',dates,o:Float64Array.from(c),h:Float64Array.from(c.map(x=>x+1)),l:Float64Array.from(c.map(x=>x-1)),c:Float64Array.from(c),v:Float64Array.from(c.map(()=>10))};
+  const w=M.resample(st,'w');
+  ok(w.c.length===3,'3 weekly bars '+w.c.length); ok(w.c[0]===104&&w.c[2]===114,'weekly close'); ok(w.v[0]===50,'weekly volume sum'); ok(w.h[1]===110,'weekly high');ok(w.o[1]===105,'weekly open');
+  ok(w.map[14]===2&&w.map[12]===1&&w.map[9]===1,'no look-ahead map (midweek shows previous complete week)');
+  const sc=q=>M.scan(M.compile(q),[st]).length===1;
+  ok(sc('weekly close = 114'),'weekly latest partial/complete bar on last day');
+  ok(sc('weekly 1 day ago close = 109'),'weekly ago counts bars');
+  ok(sc('1 week ago close = 109'),'n weeks ago');
+  ok(sc('weekly close > weekly 1 day ago close'),'weekly compare');
+  ok(sc('monthly close = 114'),'monthly');
+  ok(!sc('weekly close < 100'),'weekly false');
+  // evaluating historical day index 12 (Wed of week 3) must see week 2 close (109), not week 3
+  const hit=M.scan(M.compile('weekly close = 109'),[st],12).length===1; ok(hit,'historical day sees finished week only');
+  bad('weekly weekly close > 1',/nested/);
+  bad('weekly (monthly close) > 1',/nested/);
+}
+console.log('timeframe tests passed');

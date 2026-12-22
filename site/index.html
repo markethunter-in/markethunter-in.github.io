@@ -10,10 +10,10 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a21;--ink:#e8eaed;--mute:#98a2b3;--line:#262c37;--up:#34d399;--down:#f87171;--accent:#60a5fa;--pill:#1e2740;--hl:#1a2233}}
 [hidden]{display:none!important}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre;overflow-x:auto;margin-top:4px}
-#sq{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
+#sq,#bq,#bexit{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
 .err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 @media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
-#schart{max-width:720px}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
+#schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
 .help td{white-space:normal;text-align:left;vertical-align:top}
 
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -105,6 +105,9 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 </section>
 
 <section id="scanner" hidden>
+  <div class="row" id="subnav" style="margin-bottom:10px"><button class="chip on" data-sub="scan">Scan</button><button class="chip" data-sub="bt">Backtest</button></div>
+  <div class="card" id="salerts" hidden></div>
+  <div id="subscan">
   <div class="card">
     <h3 style="margin-top:0">Scanner <span class="pill">type your own scan</span></h3>
     <div class="chips" id="sex"></div>
@@ -119,21 +122,54 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     </div>
     <div class="row" id="ssaved" style="margin:0"></div>
   </div>
-  <div class="card"><div class="tablewrap"><table id="tScan"></table></div>
-    <div class="mut sm" style="margin-top:6px">Click a row for a chart. Information only. Not investment advice.</div></div>
+  <div class="card">
+    <div class="row" id="sviews" hidden><button class="chip on" id="vtable">Table</button><button class="chip" id="vgrid">Charts</button></div>
+    <div class="tablewrap" id="tablewrapS"><table id="tScan"></table></div>
+    <div id="sgridwrap" hidden><div class="ggrid" id="sgrid"></div><div style="text-align:center;margin-top:10px"><button class="btn" id="smore" hidden>Show more charts</button></div></div>
+    <div class="mut sm" style="margin-top:6px">Click a stock for a full chart (daily, weekly, monthly). Information only. Not investment advice.</div></div>
+  </div>
+  <div id="subbt" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Backtest <span class="pill">test a scan on past data</span></h3>
+    <p class="sm mut" style="margin-top:0">Pick a scan as your entry rule. The backtest goes back through history, "buys" every time the rule was true, and "sells" after the holding time, a stop-loss, a target, or an exit rule. It shows how those past trades turned out. Past results do not predict future results.</p>
+    <div class="chips" id="bexamples"></div>
+    <label class="sm">Entry scan <button class="btn ghost" id="buse">Use the scan from the Scan page</button></label>
+    <textarea id="bq" rows="2" spellcheck="false" placeholder="close crosses above sma(close,20) and volume > 2 * sma(volume,20)"></textarea>
+    <div class="grid2">
+      <label class="sm">Buy at<select id="bentry"><option value="open">Next session's open</option><option value="close">Close of the signal day</option></select></label>
+      <label class="sm">Sell after (sessions)<input id="bhold" type="number" min="1" max="250" value="5"></label>
+      <label class="sm">Stop-loss % (optional)<input id="bstop" type="number" min="0.1" step="0.1" placeholder="none"></label>
+      <label class="sm">Target % (optional)<input id="btgt" type="number" min="0.1" step="0.1" placeholder="none"></label>
+      <label class="sm">Cost per trade, round trip %<input id="bcost" type="number" min="0" step="0.05" value="0.2"></label>
+      <label class="sm">Period<select id="bper"><option value="all">All history</option><option value="252">Last 12 months</option><option value="126">Last 6 months</option><option value="63">Last 3 months</option></select></label>
+      <label class="sm">Stocks<select id="buni"><option value="all">All stocks loaded</option><option value="fno">F&amp;O stocks only</option></select></label>
+    </div>
+    <label class="sm">Exit rule (optional): sell early when this scan is true</label>
+    <textarea id="bexit" rows="1" spellcheck="false" placeholder="close < sma(close,20)"></textarea>
+    <label class="sm" style="display:block;margin:6px 0"><input type="checkbox" id="bgap" checked> Skip trades that include a move of more than 35% in one day (usually a split or bonus issue, not a real price move)</label>
+    <div id="berr" class="err" hidden></div>
+    <div class="row"><button class="btn pri" id="brun">Run backtest</button><span class="mut sm" id="bstatus"></span></div>
+  </div>
+  <div id="bout" hidden>
+    <div class="card"><div class="statgrid" id="bstats"></div><div class="mut sm" style="margin-top:6px">* The sum is simple addition of each trade's %, not a compounded account. Trades use the cost you set. Each stock holds one position at a time.</div></div>
+    <div class="card" id="bcurve"></div><div class="card" id="bhist"></div><div class="card" id="bmonth"></div><div class="card" id="btrades"></div>
+    <div class="card sm mut"><b>Read this before trusting any result.</b> Only stocks that are listed today are tested, so companies that were delisted or fell out of the index are missing (this flatters results). Prices are not adjusted for splits and bonus issues. Real trades face slippage, taxes and rejected orders that a simple backtest does not model. The history is limited, so a strategy can look good by luck. Use this to compare ideas, not to predict profit.</div>
+  </div>
+  </div>
   <div class="card help">
     <h3 style="margin-top:0">How to write a scan</h3>
     <p class="sm">A scan is a yes/no rule. Stocks for which the rule is true on the chosen session are listed. Press Ctrl+Enter (or Cmd+Enter) to run.</p>
     <table style="min-width:0"><tbody>
       <tr><td><b>Prices</b></td><td><code>open</code> <code>high</code> <code>low</code> <code>close</code> <code>volume</code> (today's values)</td></tr>
       <tr><td><b>Earlier days</b></td><td><code>1 day ago close</code>, <code>5 days ago volume</code>, <code>1 day ago sma(close,20)</code>. <code>prev close</code> means 1 day ago.</td></tr>
+      <tr><td><b>Weekly and monthly</b></td><td><code>weekly close &gt; weekly sma(close,10)</code>, <code>monthly high</code>, <code>1 week ago close</code>, <code>1 month ago close</code>. The latest weekly bar is the week so far. When you run a scan on an older day, you see only weeks and months that had finished by then.</td></tr>
       <tr><td><b>Averages</b></td><td><code>sma(close,20)</code> <code>ema(close,50)</code> <code>sum(volume,5)</code> <code>stdev(close,20)</code></td></tr>
       <tr><td><b>Highs and lows</b></td><td><code>max(20, high)</code> <code>min(10, low)</code> (includes today). <code>max(open, close)</code> picks the larger of two.</td></tr>
       <tr><td><b>Indicators</b></td><td><code>rsi(14)</code> <code>atr(14)</code> <code>stoch_k(14)</code> <code>macd(12,26,9)</code> <code>macd_signal(12,26,9)</code> <code>macd_hist(12,26,9)</code> <code>bb_upper(20,2)</code> <code>bb_mid(20,2)</code> <code>bb_lower(20,2)</code> <code>change(5)</code> (% change over 5 sessions)</td></tr>
       <tr><td><b>Compare</b></td><td><code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code> <code>=</code> <code>!=</code>, and <code>crosses above</code> / <code>crosses below</code></td></tr>
       <tr><td><b>Combine</b></td><td><code>and</code> <code>or</code> <code>not</code> and brackets. Maths: <code>+ - * /</code>. Numbers can end in <code>k</code> (thousand), <code>l</code> (lakh) or <code>cr</code> (crore), for example <code>volume &gt; 5l</code>.</td></tr>
     </tbody></table>
-    <p class="sm mut">Limits: end-of-day data, about one year of history, so long windows such as <code>sma(close,200)</code> only work for stocks with enough sessions. Prices come from NSE's daily files and are <b>not adjusted</b> for splits, bonus issues or demergers, so a corporate action can look like a sudden fall or gap. Stocks are the F&amp;O list plus the Nifty 500 list. Results are a screening aid, not a recommendation to buy or sell.</p>
+    <p class="sm mut"><b>Alerts:</b> save a scan, then click its bell. Each time you open this site, watched scans are re-run and new matches are shown (and shown as a browser notification if you allow it). Alerts do not arrive while the site is closed. <b>Limits:</b> end-of-day data only, so there are no intraday scans. About two years of history, so long windows such as <code>sma(close,200)</code> only work for stocks with enough sessions. Prices come from NSE's daily files and are <b>not adjusted</b> for splits, bonus issues or demergers. Stocks are the F&amp;O list plus the Nifty 500 list. Results are a screening aid, not a recommendation to buy or sell.</p>
   </div>
 </section>
 
@@ -229,6 +265,8 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="dlgClose">Close</button></div></dialog>
 
 <script src="scanner-engine.js"></script>
+<script src="backtest.js"></script>
+<script src="charts.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const fmt=(n,d=2)=>n==null?'–':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d});

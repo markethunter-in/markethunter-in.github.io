@@ -67,11 +67,16 @@
     function unary() { if (isOp('-')) { p++; return { t: 'neg', a: unary() }; } if (isOp('+')) { p++; return unary(); } return agoExpr(); }
     function agoExpr() {
       if (isId('latest') || isId('today')) { p++; return agoExpr(); }
+      if (isId('daily')) { p++; return agoExpr(); }
+      if (isId('weekly') || isId('monthly')) { const tf = peek().v === 'weekly' ? 'w' : 'm'; p++; return { t: 'tf', tf, e: agoExpr() }; }
       if (isId('prev') || isId('previous')) { p++; return { t: 'ago', n: 1, e: agoExpr() }; }
       const t = peek();
-      if (t && t.t === 'num' && (isId('day', 1) || isId('days', 1)) && isId('ago', 2)) {
+      const UNIT = { day: 'd', days: 'd', week: 'w', weeks: 'w', month: 'm', months: 'm' };
+      if (t && t.t === 'num' && peek(1) && peek(1).t === 'id' && UNIT[peek(1).v] && isId('ago', 2)) {
         if (!Number.isInteger(t.v) || t.v < 0 || t.v > 400) throw new ScanError('"n days ago" needs a whole number between 0 and 400', t.pos);
-        p += 3; return { t: 'ago', n: t.v, e: agoExpr() };
+        const u = UNIT[peek(1).v]; p += 3;
+        const node = { t: 'ago', n: t.v, e: agoExpr() };
+        return u === 'd' ? node : { t: 'tf', tf: u, e: node };
       }
       return primary();
     }
@@ -236,6 +241,42 @@
     },
   };
 
+
+  /* ---------------- weekly / monthly bars (no look-ahead) ---------------- */
+  function groupKey(date, tf) {
+    const d = new Date(date + 'T00:00:00Z');
+    if (tf === 'm') return d.getUTCFullYear() * 100 + d.getUTCMonth();
+    const dow = (d.getUTCDay() + 6) % 7, th = new Date(d.getTime() + (3 - dow) * 864e5);
+    const jan4 = new Date(Date.UTC(th.getUTCFullYear(), 0, 4));
+    const wk = 1 + Math.floor((th - jan4) / 864e5 / 7 + ((jan4.getUTCDay() + 6) % 7) / 7);
+    return th.getUTCFullYear() * 100 + wk;
+  }
+  /** Bars for timeframe 'w' or 'm'. map[i] = index of the bar a scan run on day i may see:
+      that day's own bar if the period is finished (or it is the latest day), otherwise the previous finished bar. */
+  function resample(ctx, tf) {
+    const dates = ctx.dates, N = ctx.c.length, keys = dates.map(d => groupKey(d, tf));
+    const bars = { o: [], h: [], l: [], c: [], v: [], end: [] }, dayBar = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (i === 0 || keys[i] !== keys[i - 1]) { bars.o.push(NaN); bars.h.push(NaN); bars.l.push(NaN); bars.c.push(NaN); bars.v.push(0); bars.end.push(dates[i]); }
+      const b = bars.o.length - 1; dayBar[i] = b;
+      if (fin(ctx.o[i]) && !fin(bars.o[b])) bars.o[b] = ctx.o[i];
+      if (fin(ctx.h[i])) bars.h[b] = fin(bars.h[b]) ? Math.max(bars.h[b], ctx.h[i]) : ctx.h[i];
+      if (fin(ctx.l[i])) bars.l[b] = fin(bars.l[b]) ? Math.min(bars.l[b], ctx.l[i]) : ctx.l[i];
+      if (fin(ctx.c[i])) bars.c[b] = ctx.c[i];
+      if (fin(ctx.v[i])) bars.v[b] += ctx.v[i];
+      bars.end[b] = dates[i];
+    }
+    const map = new Int32Array(N);
+    for (let i = 0; i < N; i++) { const done = i === N - 1 || keys[i + 1] !== keys[i]; map[i] = done ? dayBar[i] : dayBar[i] - 1; }
+    const f = a => Float64Array.from(a);
+    return { o: f(bars.o), h: f(bars.h), l: f(bars.l), c: f(bars.c), v: f(bars.v), end: bars.end, map, isTf: true };
+  }
+  function getTf(ctx, tf) {
+    if (!ctx.dates) { const base = Date.UTC(2000, 0, 3); ctx = Object.assign({}, ctx, { dates: Array.from(ctx.c, (_, i) => new Date(base + i * 864e5).toISOString().slice(0, 10)) }); }
+    const cache = ctx._tf || (ctx._tf = {});
+    return cache[tf] || (cache[tf] = resample(ctx, tf));
+  }
+
   /* ---------------- evaluator ---------------- */
   function evaluate(node, ctx) {
     const N = ctx.c.length;
@@ -245,6 +286,12 @@
       case 'field': return ctx[node.f];
       case 'neg': return ev(node.a).map(v => -v);
       case 'ago': return shift(ev(node.e), node.n);
+      case 'tf': {
+        if (ctx.isTf) throw new ScanError('Weekly and monthly cannot be nested inside each other');
+        const b = getTf(ctx, node.tf), r = evaluate(node.e, b), o = nanArr(N);
+        for (let i = 0; i < N; i++) { const k = b.map[i]; if (k >= 0) o[i] = r[k]; }
+        return o;
+      }
       case 'call': return FUNCS[node.name](node.args, ctx, ev);
       case 'bin': {
         const a = ev(node.a), b = ev(node.b);
@@ -277,10 +324,10 @@
   const toArr = a => { const o = new Float64Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] == null ? NaN : a[i]; return o; };
 
   function prepare(history) {
-    const out = [];
+    const out = [], dates = history.dates;
     for (const sym of Object.keys(history.s)) {
       const [o, h, l, c, v] = history.s[sym];
-      out.push({ sym, o: toArr(o), h: toArr(h), l: toArr(l), c: toArr(c), v: toArr(v) });
+      out.push({ sym, dates, o: toArr(o), h: toArr(h), l: toArr(l), c: toArr(c), v: toArr(v) });
     }
     return out;
   }
@@ -315,9 +362,10 @@
     ['Near 52-week high', 'close >= 0.97 * max(250, high)'],
     ['Volume shocker, price up', 'volume > 3 * sma(volume,20) and close > 1 day ago close'],
     ['Three rising closes', 'close > 1 day ago close and 1 day ago close > 2 days ago close and 2 days ago close > 3 days ago close'],
+    ['Weekly close above 10-week average', 'weekly close crosses above weekly sma(close,10)'],
     ['Liquid and trending up', 'sma(close,20) * sma(volume,20) > 10cr and close > sma(close,50)'],
   ];
 
-  const api = { compile, scan, prepare, parse, evaluate, sma, ema, rsi, atr, rmax, rmin, stdev, ScanError, EXAMPLES, FUNCS };
+  const api = { compile, scan, prepare, parse, evaluate, resample, getTf, sma, ema, rsi, atr, rmax, rmin, stdev, ScanError, EXAMPLES, FUNCS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MHScan = api;
 })(typeof window !== 'undefined' ? window : globalThis);
