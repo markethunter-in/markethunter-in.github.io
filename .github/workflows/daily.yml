@@ -2,6 +2,7 @@ name: Build data and deploy site
 on:
   schedule:
     - cron: "45 12 * * 1-5"   # 18:15 IST, after NSE publishes end-of-day files
+    - cron: "0 18 * * 1-5"    # 23:30 IST, after AMFI publishes the day's mutual fund NAVs
   workflow_dispatch:
   push:
     branches: [main]
