@@ -14,7 +14,7 @@
 
   /** opt: {tf, n, end, ov:{s20,s50,s200,bb}, panel:'rsi'|'macd'|'', W, mini, markers:[{i, kind, text}]} */
   function render(stock, opt) {
-    const o = Object.assign({ tf: 'd', n: 120, ov: { s20: true, s50: true }, panel: '', W: 680, mini: false, markers: [] }, opt || {});
+    const o = Object.assign({ tf: 'd', n: 120, ov: { s20: true, s50: true }, panel: '', W: 680, mini: false, markers: [], draw: [] }, opt || {});
     const B = bars(stock, o.tf), N = B.c.length;
     const endIdx = o.end == null ? N - 1 : Math.min(o.end, N - 1);
     const n = Math.min(o.n, endIdx + 1), st = endIdx - n + 1, W = o.W;
@@ -58,6 +58,17 @@
       const x = px(m.i), entry = m.kind === 'entry', y = entry ? py(B.l[m.i]) + 10 : py(B.h[m.i]) - 10, col = entry ? '#16a34a' : '#dc2626';
       g += entry ? `<path d="M${x} ${y - 7}l5 9h-10z" fill="${col}"/>` : `<path d="M${x} ${y + 7}l5 -9h-10z" fill="${col}"/>`;
       if (m.text) g += `<text x="${x}" y="${entry ? y + 16 : y - 12}" font-size="9" text-anchor="middle" fill="${col}">${m.text}</text>`;
+    }
+    // analysis overlays: {kind:'level', p, color, label} horizontal; {kind:'line', i1, p1, i2, p2, color, dash, label} drawn from bar i1 to the last bar (daily charts only)
+    if (o.tf === 'd') for (const d of o.draw || []) {
+      if (d.kind === 'level') {
+        if (d.p < lo || d.p > hi) continue; const y = py(d.p);
+        g += `<line x1="${x0}" x2="${W - rightPad}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${d.color}" stroke-width="1" stroke-dasharray="6 4" opacity=".85"/>` + (d.label ? `<text x="${x0 + 3}" y="${(y - 3).toFixed(1)}" font-size="10" fill="${d.color}">${d.label}</text>` : '');
+      } else if (d.kind === 'line') {
+        const slope = (d.p2 - d.p1) / (d.i2 - d.i1), ea = endIdx, sa = Math.max(d.i1, st);
+        const ya = d.p1 + slope * (sa - d.i1), yb = d.p1 + slope * (ea - d.i1);
+        g += `<line x1="${px(sa).toFixed(1)}" y1="${py(ya).toFixed(1)}" x2="${px(ea).toFixed(1)}" y2="${py(yb).toFixed(1)}" stroke="${d.color}" stroke-width="1.6" ${d.dash ? 'stroke-dasharray="5 3"' : ''}/>` + (d.label ? `<text x="${(px(ea) - 4).toFixed(1)}" y="${(py(yb) - 5).toFixed(1)}" font-size="10" text-anchor="end" fill="${d.color}">${d.label}</text>` : '');
+      }
     }
     let yBase = top + ph;
     if (vh) {

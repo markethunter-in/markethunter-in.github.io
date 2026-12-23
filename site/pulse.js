@@ -21,13 +21,8 @@
     if (H) return Promise.resolve();
     if (loading) return loading;
     $('#pstatus').textContent = 'Loading price history…';
-    loading = Promise.all([
-      fetch('data/history.json').then(r => { if (!r.ok) throw new Error('x'); return r.json(); }),
-      fetch('data/screener.json').then(r => r.json()).catch(() => []),
-    ]).then(([h, scr]) => {
-      H = h; stocks = E.prepare(h); bySym = new Map(stocks.map(s => [s.sym, s])); fno = new Set((scr || []).map(x => x.sym));
-      n50 = new Set(h.n50 || (scr || []).filter(x => x.nifty50).map(x => x.sym));
-      secMap = Object.assign({}, h.sec || {}); for (const x of scr || []) if (x.sector && !secMap[x.sym]) secMap[x.sym] = x.sector;
+    loading = window.MHData.load().then(d => {
+      H = d.H; stocks = d.stocks; bySym = d.bySym; fno = d.fno; n50 = d.n50; secMap = d.sec;
       I = stocks[0].c.length - 1; P.prep(stocks); rows = P.board(stocks, I, secMap);
       $('#pstatus').textContent = `${rows.length} stocks tracked (F&O and Nifty 500 names) · latest session ${H.dates[I]}`;
     }).catch(() => {
@@ -177,7 +172,8 @@
       else if (t.id === 'pchartClose') $('#pchart').close();
     });
     document.addEventListener('mousemove', chartHover);
-    $('#nav').addEventListener('click', e => { if (e.target.dataset.t === 'pulse') draw(); });
+    document.addEventListener('mh:tab', e => { if (e.detail === 'pulse') draw(); });
+    window.MHOpenChart = async sym => { await ensure(); openChart(sym); };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

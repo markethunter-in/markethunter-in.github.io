@@ -33,3 +33,9 @@ Not investment advice. Not affiliated with NSE or any broker.
 ## Market Pulse
 
 `site/pulse-engine.js` and `site/pulse.js` work out market breadth, a 1 to 99 strength rank, 30-week-average stages (and stage changes), fresh breakouts with the stored-history results of similar setups, sector tables and a local watchlist, all in the browser from `history.json` (which now also carries each stock's sector and the Nifty 50 list). Tests: `node tests/pulse.test.js`.
+
+## Navigation and Stock Lab
+
+Tabs: Screener, Scanner (rules, Describe it, Draw a pattern, Backtest), Market (Market Pulse and F&O sector buildup), Stock Lab (chart analysis, portfolio mixer), Derivatives (stock OI, index OI, live OI), Institutions (FII/DII, bulk and block deals), Mutual Funds, About. Grouped tabs are defined in `GROUPS` in `site/index.html`.
+
+`site/lab-engine.js` holds the plain-English rule parser (a fixed phrase list, no AI), support/resistance and trendline detection, pattern rules, shape matching for "Draw a pattern", and the long-only portfolio mixer (equal split, minimum variance, maximum Sharpe, inverse volatility, with a per-stock cap). Tests: `node tests/lab.test.js`. `site/mhdata.js` downloads and parses the price history once for every tab.

@@ -353,9 +353,14 @@
 
     document.querySelectorAll('#subnav [data-sub]').forEach(b => b.addEventListener('click', () => {
       document.querySelectorAll('#subnav [data-sub]').forEach(x => x.classList.toggle('on', x === b));
-      $('#subscan').hidden = b.dataset.sub !== 'scan'; $('#subbt').hidden = b.dataset.sub !== 'bt';
+      ['scan', 'desc', 'draw', 'bt'].forEach(k => { const el = $('#sub' + k); if (el) el.hidden = b.dataset.sub !== k; });
+      document.dispatchEvent(new CustomEvent('mh:sub', { detail: b.dataset.sub }));
       if (b.dataset.sub === 'bt') { if (!$('#bq').value.trim()) $('#bq').value = getQ(); ensureData().catch(() => {}); }
     }));
+    window.MHScanUI = { apply(lines, mode) {
+      setQ((mode === 'any' ? '# match any\n' : '') + lines.join('\n'));
+      const b = document.querySelector('#subnav [data-sub="scan"]'); if (b) b.click(); run();
+    } };
     $('#buse').addEventListener('click', () => { $('#bq').value = getQ(); });
     const WANT = ['Price just crossed above its 20-day average', 'Golden cross: 50-day average rose above 200-day', 'RSI just rose back above 30', 'MACD turned bullish', 'Broke above its 20-day high', 'Volume is 2× the 20-day average', 'Within 3% of its 52-week high', 'Price is above its 50-day average'];
     const BX = [].concat(...RULES.map(g => g[1])).filter(r => WANT.includes(r[0]));

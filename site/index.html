@@ -67,17 +67,15 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <nav id="nav">
   <button data-t="screener" class="on">Screener</button>
   <button data-t="scanner">Scanner</button>
-  <button data-t="pulse">Market Pulse</button>
+  <button data-t="market">Market</button>
+  <button data-t="lab">Stock Lab</button>
+  <button data-t="deriv">Derivatives</button>
+  <button data-t="inst">Institutions</button>
   <button data-t="mf">Mutual Funds</button>
-  <button data-t="oistocks">Stock OI</button>
-  <button data-t="oiindex">Index OI</button>
-  <button data-t="sectors">Sectors</button>
-  <button data-t="deals">Bulk deals</button>
-  <button data-t="fiidii">FII / DII</button>
-  <button data-t="live">My live OI</button>
   <button data-t="about">About</button>
 </nav>
 <main>
+<div class="row" id="gsub" hidden style="margin-bottom:10px"></div>
 <section id="screener">
   <div class="card">
     <div class="mut sm" style="margin-bottom:6px">Quick scans</div>
@@ -106,7 +104,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 </section>
 
 <section id="scanner" hidden>
-  <div class="row" id="subnav" style="margin-bottom:10px"><button class="chip on" data-sub="scan">Scan</button><button class="chip" data-sub="bt">Backtest</button></div>
+  <div class="row" id="subnav" style="margin-bottom:10px"><button class="chip on" data-sub="scan">Scan</button><button class="chip" data-sub="desc">Describe it</button><button class="chip" data-sub="draw">Draw a pattern</button><button class="chip" data-sub="bt">Backtest</button></div>
   <div class="card" id="salerts" hidden></div>
   <div id="subscan">
   <div class="card">
@@ -139,6 +137,30 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     <div class="tablewrap" id="tablewrapS"><table id="tScan"></table></div>
     <div id="sgridwrap" hidden><div class="ggrid" id="sgrid"></div><div style="text-align:center;margin-top:10px"><button class="btn" id="smore" hidden>Show more charts</button></div></div>
     <div class="mut sm" style="margin-top:6px">Click a stock for a full chart (daily, weekly, monthly). Information only. Not investment advice.</div></div>
+  </div>
+  <div id="subdesc" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Describe what you want <span class="pill">plain English</span></h3>
+    <p class="sm mut" style="margin-top:0">Type it the way you would say it. MarketHunter turns it into scan rules, shows you exactly what it understood, and lets you run it. It follows a fixed list of phrases (no AI guessing), so anything it does not understand is shown back to you.</p>
+    <textarea id="dtext" rows="3" placeholder="For example: above 200 day average, rsi above 60, volume 2x average, price under 500"></textarea>
+    <div class="chips" id="dex" style="margin-top:8px"></div>
+    <div id="dout"></div>
+  </div>
+  </div>
+  <div id="subdraw" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Draw a pattern <span class="pill">find charts that look like it</span></h3>
+    <p class="sm mut" style="margin-top:0">Draw the price path you are looking for (use a finger or mouse), or pick a classic shape. MarketHunter compares its shape with the recent closing prices of every stock. Only the shape matters, not the price level or the size of the move.</p>
+    <div class="chips" id="dpre"></div>
+    <canvas id="dcv" width="640" height="240" style="width:100%;max-width:640px;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);touch-action:none;cursor:crosshair"></canvas>
+    <div class="grid2">
+      <label class="sm">Look at the last<select id="dlen"><option value="30">30 sessions (6 weeks)</option><option value="60" selected>60 sessions (3 months)</option><option value="120">120 sessions (6 months)</option><option value="250">250 sessions (1 year)</option></select></label>
+      <label class="sm">Where to look<select id="dmode"><option value="now">Shapes that are forming now</option><option value="any">Best match in the past year, and what came next</option></select></label>
+      <label class="sm">Stocks<select id="duni"><option value="all">All stocks loaded</option><option value="fno">F&amp;O stocks only</option></select></label>
+    </div>
+    <div class="row"><button class="btn pri" id="dgo">Find similar charts</button><button class="btn ghost" id="dclr">Clear drawing</button><span class="mut sm" id="dstat"></span></div>
+  </div>
+  <div class="card" id="dres" hidden></div>
   </div>
   <div id="subbt" hidden>
   <div class="card">
@@ -183,6 +205,37 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     </tbody></table>
     <p class="sm mut"><b>Alerts:</b> save a scan, then click its bell. Each time you open this site, watched scans are re-run and new matches are shown (and shown as a browser notification if you allow it). Alerts do not arrive while the site is closed. <b>Limits:</b> end-of-day data only, so there are no intraday scans. About two years of history, so long windows such as <code>sma(close,200)</code> only work for stocks with enough sessions. Prices come from NSE's daily files and are <b>not adjusted</b> for splits, bonus issues or demergers. Stocks are the F&amp;O list plus the Nifty 500 list. Results are a screening aid, not a recommendation to buy or sell.</p>
   </div>
+</section>
+
+<section id="lab" hidden>
+  <div class="row" id="labnav" style="margin-bottom:10px"><button class="chip on" data-lv="an">Chart analysis</button><button class="chip" data-lv="pf">Portfolio mixer</button></div>
+  <div id="lab-an">
+    <div class="card">
+      <h3 style="margin-top:0">Chart analysis <span class="pill">rules, not AI</span></h3>
+      <p class="sm mut" style="margin-top:0">Pick a stock to see its support and resistance levels, trendlines, trend structure and common patterns, explained in plain words. Everything comes from fixed, published rules applied to the stored end-of-day prices.</p>
+      <div class="row"><input id="anq" list="lab-syms" placeholder="Type a stock symbol, for example RELIANCE" autocomplete="off" style="max-width:300px"><button class="btn pri" id="ango">Analyse</button><span class="mut sm" id="anstat"></span></div>
+      <datalist id="lab-syms"></datalist>
+      <div class="chips" id="anwl" style="margin-top:8px"></div>
+    </div>
+    <div class="card" id="anout" hidden></div>
+  </div>
+  <div id="lab-pf" hidden>
+    <div class="card">
+      <h3 style="margin-top:0">Portfolio mixer <span class="pill">how past prices would have split your money</span></h3>
+      <p class="sm mut" style="margin-top:0">Choose 2 to 12 stocks. MarketHunter looks at how they moved together in the past and shows four ways to divide your money, such as the mix that would have swung the least. It uses only past prices and does not say which mix is best for you.</p>
+      <div class="row"><input id="pfq" list="lab-syms" placeholder="Add a stock symbol" autocomplete="off" style="max-width:240px"><button class="btn" id="pfadd">Add</button><button class="btn ghost" id="pfwl">Use my watchlist</button><button class="btn ghost" id="pfclr">Clear</button></div>
+      <div class="chips" id="pfchips" style="margin-top:8px"></div>
+      <div class="grid2">
+        <label class="sm">Past period to study<select id="pfdays"><option value="250">Last 1 year</option><option value="500" selected>Last 2 years (or all we have)</option></select></label>
+        <label class="sm">Biggest share for one stock (%)<input id="pfcap" type="number" min="10" max="100" step="5" value="40"></label>
+        <label class="sm">Risk-free return (% a year)<input id="pfrf" type="number" min="0" max="15" step="0.1" value="6.5"></label>
+        <label class="sm">Amount to invest (₹)<input id="pfamt" type="number" min="1000" step="1000" value="100000"></label>
+      </div>
+      <div class="row"><button class="btn pri" id="pfgo">Show the mixes</button><span class="mut sm" id="pfstat"></span></div>
+    </div>
+    <div id="pfout"></div>
+  </div>
+  <div class="card sm mut">Stock Lab explains past prices with fixed rules. It is not a recommendation to buy, sell or hold anything, and it does not know your goals or your risk. Past patterns and past mixes often do not repeat. MarketHunter is not a SEBI-registered investment adviser or research analyst.</div>
 </section>
 
 <section id="pulse" hidden>
@@ -290,6 +343,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     <p><b>PCR</b> is total put OI divided by total call OI for the nearest expiry. <b>Max pain</b> is the strike where option buyers collectively lose the most at expiry. <b>Support / resistance</b> lists the strikes with the highest put / call OI. <b>Pivot, S1, R1 and CPR</b> are computed from the last session's high, low and close and apply to the next session.</p>
     <p><b>Sectors</b> use NSE's industry classification from the Nifty 500 list; stocks not on that list show as "Other". <b>Index membership</b> comes from NSE's Nifty 50, Next 50 and Bank lists. <b>Bulk and block deals</b> are the deals NSE reports each day; "net buy" adds up the last 7 days of reported deals for the stock. These are exchange disclosures, not signals.</p>
     <p><b>Delivery %</b> is the share of traded quantity that was taken for delivery (not squared off the same day), from NSE's daily delivery file. "Delivery ÷ 20-session avg" compares today with the stock's own recent average. <b>FII / DII</b> tab: participant-wise open interest comes from NSE's derivatives participant file; cash-market FII/DII net figures are NSE's provisional numbers. Both are reported data, not predictions.</p>
+    <p><b>Where things are:</b> <b>Scanner</b> holds the click-to-add rules, <i>Describe it</i> (plain-English rules), <i>Draw a pattern</i> and the backtester. <b>Market</b> holds Market Pulse (breadth, strength, stages, breakouts, sectors, watchlist) and the F&amp;O sector buildup. <b>Stock Lab</b> has chart analysis and the portfolio mixer. <b>Derivatives</b> has stock and index open interest. <b>Institutions</b> has FII / DII and bulk and block deals. <b>Mutual Funds</b> uses AMFI's official NAVs.</p>
     <p><b>Data freshness:</b> the section at the bottom of every page shows the date of each data set. Sources publish at different times in the evening, so some lines can lag the price date by a day.</p>
     <p><b>Disclaimer:</b> MarketHunter is for information and education only. It is not investment advice, a recommendation, or a research report, and the operator is not a SEBI-registered investment adviser or research analyst. Trading in derivatives carries a high risk of loss. Verify all data independently and consult a SEBI-registered adviser before acting.</p>
   </div>
@@ -305,6 +359,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="dlgClose">Close</button></div></dialog>
 
 <script src="scanner-engine.js"></script>
+<script src="mhdata.js"></script>
 <script src="backtest.js"></script>
 <script src="mfmath.js"></script>
 <script src="charts.js"></script>
@@ -591,17 +646,29 @@ async function init(){
   $('#idx').addEventListener('input',renderIdx); $('#q').addEventListener('input',renderTable);
   loadHash(); refreshSaved(); renderConds(); renderTable(); renderOI(); renderIdx(); renderSectors(); renderDeals(); renderFii(); renderFresh();
 }
+const GROUPS={market:[['pulse','Market Pulse'],['sectors','F&O sector buildup']],deriv:[['oistocks','Stock OI'],['oiindex','Index OI'],['live','My live OI']],inst:[['fiidii','FII / DII'],['deals','Bulk & block deals']]};
+const lastSub={};
 function showTab(t){
-  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==t);
+  let g=null,sec=t;
+  for(const k in GROUPS){ if(k===t){g=k;sec=lastSub[k]||GROUPS[k][0][0];} else if(GROUPS[k].some(x=>x[0]===t)){g=k;sec=t;} }
+  if(g) lastSub[g]=sec;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===(g||t)));
+  document.querySelectorAll('main > section').forEach(s=>s.hidden=s.id!==sec);
+  const gs=$('#gsub'); gs.hidden=!g;
+  if(g) gs.innerHTML=GROUPS[g].map(x=>`<button class="chip ${x[0]===sec?'on':''}" data-s="${x[0]}">${x[1]}</button>`).join('');
   window.scrollTo(0,0);
+  document.dispatchEvent(new CustomEvent('mh:tab',{detail:sec}));
 }
+window.showTab=showTab;
+$('#gsub').addEventListener('click',e=>{const t=e.target.dataset.s; if(t) showTab(t);});
 $('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(t) showTab(t);});
 init();
 </script>
 <script src="scanner.js"></script>
 <script src="pulse-engine.js"></script>
+<script src="lab-engine.js"></script>
 <script src="pulse.js"></script>
+<script src="lab.js"></script>
 <script src="mf.js"></script>
 </body>
 </html>
