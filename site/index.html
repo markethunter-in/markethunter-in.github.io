@@ -6,8 +6,8 @@
 <title>MarketHunter – F&amp;O Screener and OI Dashboard (End of Day)</title>
 <meta name="description" content="MarketHunter: free interactive end-of-day F&O stock screener and open interest dashboard for NSE. Information only, not investment advice.">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#14171c;--mute:#667085;--line:#e4e7ec;--up:#0f9d58;--down:#d93025;--accent:#2563eb;--pill:#eef2ff;--hl:#f0f6ff}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a21;--ink:#e8eaed;--mute:#98a2b3;--line:#262c37;--up:#34d399;--down:#f87171;--accent:#60a5fa;--pill:#1e2740;--hl:#1a2233}}
+:root{--bg:#eef1f5;--card:#fff;--ink:#0f1b2d;--mute:#5b6b80;--line:#dce2ea;--up:#0e7c57;--down:#c7372f;--accent:#c2410c;--pill:#fdeee3;--hl:#fff6ee;--navy:#0f1b2d;--navy2:#1b2b45;--saff:#ff9a52;--grid:rgba(15,27,45,.05);--rule:#0f1b2d;--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0a111d;--card:#111b2c;--ink:#e6ebf2;--mute:#93a3b8;--line:#223149;--up:#3ddc97;--down:#ff7a70;--accent:#ff8a3d;--pill:#2a1d14;--hl:#17233a;--navy:#060b14;--navy2:#111b2c;--saff:#ff9a52;--grid:rgba(255,255,255,.035);--rule:#3a4d6b}}
 [hidden]{display:none!important}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre;overflow-x:auto;margin-top:4px}
 #sq,#bq,#bexit,#mfq{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
@@ -56,6 +56,60 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .fresh{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:10px;color:var(--ink)}
 .fresh div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:3px 0;border-bottom:1px solid var(--line)}.fresh div:last-child{border-bottom:0}.fresh b{font-weight:600}.fresh span{text-align:right}.fresh .old{color:var(--down)}.fresh .ok{color:var(--up)}
 footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:12px}
+
+/* ---------- MarketHunter look: chart-desk masthead, ledger panels ---------- */
+body{font:14px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;-webkit-font-smoothing:antialiased}
+header{background:var(--navy);border-bottom:0;padding:16px 20px 0;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;max-width:none}
+.logo{font:700 26px/1 var(--serif);letter-spacing:-.5px;color:#fff}.logo i{color:var(--saff);font-style:italic}
+header .sub{color:#9fb0c7;font-size:12.5px}
+.badge{background:transparent;border:1px solid #3a4d6b;color:#c9d6e8;font-weight:500;padding:2px 9px}
+nav{background:var(--navy);border-bottom:1px solid var(--navy2);padding:10px 20px 0;gap:2px;position:sticky;top:0;z-index:20;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#aebdd2;padding:9px 14px 10px;font-weight:500;font-size:14px;transition:color .15s,border-color .15s}
+nav button:hover{color:#fff}
+nav button.on{background:transparent;color:#fff;border-color:var(--saff);font-weight:650}
+main{padding-top:20px}
+#gsub{gap:6px;padding:0 0 4px;border-bottom:1px solid var(--line);margin-bottom:16px!important;padding-bottom:12px}
+.card{border-radius:6px;border:1px solid var(--line);border-top:3px solid var(--rule);padding:18px 20px;margin-bottom:18px;box-shadow:none}
+.card h3{font:600 21px/1.2 var(--serif);letter-spacing:-.2px;margin-bottom:10px}
+h4{font-weight:650}
+.pill{background:var(--pill);color:var(--accent);font-weight:600;border-radius:4px;padding:2px 8px;vertical-align:2px;font-family:system-ui,sans-serif;font-size:11.5px;letter-spacing:0}
+.pill.st1{background:#e0e7ff;color:#3730a3}.pill.st2{background:#d7f5e6;color:#0b6b49}.pill.st3{background:#fdf0c9;color:#8a5a00}.pill.st4{background:#fde0dd;color:#a3231b}
+@media(prefers-color-scheme:dark){.pill.st1{background:#252b57;color:#b4c0ff}.pill.st2{background:#123a2b;color:#7ce8b6}.pill.st3{background:#3b2f10;color:#f5cd6b}.pill.st4{background:#40191a;color:#ffaaa3}}
+.btn,select,input,textarea{border-radius:6px;border-color:var(--line)}
+.btn{font-weight:550;transition:border-color .15s,background .15s}.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}.btn.pri:hover{filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip{border-radius:5px;padding:6px 11px;transition:border-color .15s,background .15s}
+.chip.on,.chip.sel{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.chip:hover{border-color:var(--ink)}
+.seg{border-radius:6px}.seg button.on{background:var(--ink);color:var(--card)}
+.gl{font-weight:650;letter-spacing:0;text-transform:none;font-size:13px;color:var(--ink);margin:14px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.yr{border-radius:6px;background:var(--hl);border-left:3px solid var(--accent)}
+.stat{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:4px;padding:10px 12px;background:var(--card)}
+.stat b,.stat .sv{font-size:22px;font-weight:700;letter-spacing:-.3px;line-height:1.2}.stat span{font-size:12px;color:var(--mute)}
+.statgrid,.grid{gap:12px}
+table{font-size:13.5px}
+th{border-bottom:2px solid var(--rule);color:var(--mute);font-weight:650;font-size:12px;padding:9px 10px;background:var(--card)}
+td{padding:8px 10px;border-bottom:1px solid var(--line)}
+tbody tr:hover td{background:var(--hl)}
+.tablewrap{border:1px solid var(--line);border-radius:6px;background:var(--card)}
+.tablewrap th{border-top:0}
+.rule{padding:9px 6px}
+.gcard{border-radius:6px;transition:border-color .15s}
+.ggrid{gap:12px}
+.mfitem{border-radius:6px}
+.err{border-radius:6px}
+dialog{border-radius:8px;border:1px solid var(--line);border-top:3px solid var(--rule);box-shadow:0 20px 60px rgba(8,14,26,.35)}
+dialog::backdrop{background:rgba(8,14,26,.6)}
+.fresh{border-radius:6px;border-top:3px solid var(--rule);padding:12px 16px;font-size:13px}
+.fresh div{padding:5px 0}
+footer{padding:6px 20px 48px}
+.mut{color:var(--mute)}
+main > section > .card:first-child h3:first-child{font-size:24px}
+@media(max-width:640px){header{padding:14px 14px 0}.logo{font-size:23px}nav{padding:8px 8px 0}nav button{padding:9px 11px 10px;font-size:13.5px}main{padding:14px 12px 60px}.card{padding:14px 14px;border-radius:4px}.card h3{font-size:19px}main > section > .card:first-child h3:first-child{font-size:21px}.stat b,.stat .sv{font-size:19px}}
+td .pill:not([class*=st]){background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
