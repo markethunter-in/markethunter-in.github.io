@@ -29,3 +29,7 @@ Not investment advice. Not affiliated with NSE or any broker.
 ## Mutual funds (AMFI data only)
 
 `pipeline/mf.py` downloads NAV history from AMFI India's official report (`portal.amfiindia.com`), keeps Growth options only (dividend/IDCW NAVs leave out payouts, so their returns would be wrong), and writes `site/data/mf/`. The first run fetches 10 years in 85-day pieces and can take a long time. Later runs fetch only recent days. If the step fails, the rest of the site still deploys, and the Mutual Funds tab shows a "not available yet" message. All calculations (returns, rolling returns, volatility, drawdown, SIP, XIRR) are done in the browser by `site/mfmath.js` and covered by `node tests/mfmath.test.js`.
+
+## Market Pulse
+
+`site/pulse-engine.js` and `site/pulse.js` work out market breadth, a 1 to 99 strength rank, 30-week-average stages (and stage changes), fresh breakouts with the stored-history results of similar setups, sector tables and a local watchlist, all in the browser from `history.json` (which now also carries each stock's sector and the Nifty 50 list). Tests: `node tests/pulse.test.js`.

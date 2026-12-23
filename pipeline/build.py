@@ -584,7 +584,7 @@ def build_oi(fo: pd.DataFrame, last_date):
 
 
 # -------------------------------------------------------------------- main
-def build_history(cm: pd.DataFrame, symbols: set, n: int = 500):
+def build_history(cm: pd.DataFrame, symbols: set, n: int = 500, sector_map: dict | None = None, member: dict | None = None):
     """Compact daily OHLCV history for the browser scanner (columnar, last n sessions, null where a stock had no trade)."""
     dates = sorted(cm["date"].unique())[-n:]
     d = cm[cm["date"].isin(dates) & cm["sym"].isin(symbols)].drop_duplicates(["date", "sym"], keep="first")
@@ -601,7 +601,12 @@ def build_history(cm: pd.DataFrame, symbols: set, n: int = 500):
             else:
                 cols.append([None if x != x else round(float(x), 2) for x in v])
         out[sym] = cols
-    return {"dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates], "fields": ["o", "h", "l", "c", "v"], "s": out}
+    res = {"dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates], "fields": ["o", "h", "l", "c", "v"], "s": out}
+    if sector_map:
+        res["sec"] = {k: v for k, v in sector_map.items() if k in out and v}
+    if member and member.get("nifty50"):
+        res["n50"] = sorted(x for x in member["nifty50"] if x in out)
+    return res
 
 
 def main():
@@ -627,7 +632,7 @@ def main():
     ref_files = [f for f in raw.glob("ref_*.csv")]
     ref_updated = max((dt.datetime.fromtimestamp(f.stat().st_mtime, dt.timezone.utc) for f in ref_files), default=None)
     sectors = build_sectors(screener)
-    history = build_history(cm, set(universe) | set(sector_map))
+    history = build_history(cm, set(universe) | set(sector_map), sector_map=sector_map, member=member)
     OUT.mkdir(parents=True, exist_ok=True)
     meta = {"as_of": last.strftime("%Y-%m-%d"), "days_of_history": len(dates),
             "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),

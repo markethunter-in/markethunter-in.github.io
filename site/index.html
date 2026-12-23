@@ -13,7 +13,7 @@
 #sq,#bq,#bexit,#mfq{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
 .err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 @media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
-#schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}.mfitem{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:4px 0;cursor:pointer}.mfitem:hover{border-color:var(--accent)}.mfitem.on{background:var(--hl)}.mfchart{cursor:crosshair}#mfq{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
+#schart,#pchart{max-width:740px}.pill.st1{background:#e0e7ff;color:#3730a3}.pill.st2{background:#dcfce7;color:#166534}.pill.st3{background:#fef3c7;color:#92400e}.pill.st4{background:#fee2e2;color:#991b1b}.lnk:hover{text-decoration:underline}#pq{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}.mfitem{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:4px 0;cursor:pointer}.mfitem:hover{border-color:var(--accent)}.mfitem.on{background:var(--hl)}.mfchart{cursor:crosshair}#mfq{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{border:0;background:var(--card);padding:5px 12px;cursor:pointer;font-size:12px}.seg button.on{background:var(--accent);color:#fff}.gl{font-size:12px;font-weight:700;color:var(--mute);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.4px}.yr{margin-top:12px;padding:10px;border-radius:10px;background:var(--hl)}.rule{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}.rule:last-child{border-bottom:0}.rule .rt{flex:1;min-width:0}.rule .rc{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Menlo,Consolas,monospace}.rule button{border:0;background:transparent;cursor:pointer;font-size:16px;color:var(--mute)}.chip.sel{background:var(--accent);color:#fff;border-color:var(--accent)}.cnd{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.cnd code{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.cbar{flex:1;height:6px;background:var(--pill);border-radius:3px;min-width:40px}.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}.help td{white-space:normal;text-align:left;vertical-align:top}
 
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -67,6 +67,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <nav id="nav">
   <button data-t="screener" class="on">Screener</button>
   <button data-t="scanner">Scanner</button>
+  <button data-t="pulse">Market Pulse</button>
   <button data-t="mf">Mutual Funds</button>
   <button data-t="oistocks">Stock OI</button>
   <button data-t="oiindex">Index OI</button>
@@ -184,6 +185,17 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   </div>
 </section>
 
+<section id="pulse" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Market Pulse <span class="pill">free, no sign-up</span></h3>
+    <p class="sm mut" style="margin-top:0">How broad the market move is, which stocks are strongest, which stage of the market cycle each stock is in, fresh breakouts and how similar ones did before, and sector strength. Worked out in your browser from NSE end-of-day data. Use the ☆ to keep a watchlist on this device.</p>
+    <div class="mut sm" id="pstatus"></div>
+    <div id="ptabs" class="row" style="margin:8px 0"></div>
+    <div id="pbody"></div>
+  </div>
+  <div class="card sm mut">Market Pulse describes past prices. Strength ranks, stages and breakouts are not buy or sell recommendations. Historical results do not predict future returns, and investing in markets carries risk of loss. MarketHunter is not a SEBI-registered investment adviser or research analyst. It uses end-of-day data, not live quotes.</div>
+</section>
+
 <section id="mf" hidden>
   <div class="card">
     <h3 style="margin-top:0">Mutual Funds <span class="pill">NAVs from AMFI India</span></h3>
@@ -288,6 +300,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   <div>Data: NSE public files. MarketHunter is not affiliated with NSE or any broker.</div>
 </footer>
 
+<dialog id="pchart"><div id="pchartBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="pchartClose">Close</button></div></dialog>
 <dialog id="schart"><div id="schartBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="schartClose">Close</button></div></dialog>
 <dialog id="dlg"><div id="dlgBody"></div><div style="text-align:right;margin-top:10px"><button class="btn" id="dlgClose">Close</button></div></dialog>
 
@@ -587,6 +600,8 @@ $('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(t) showTab
 init();
 </script>
 <script src="scanner.js"></script>
+<script src="pulse-engine.js"></script>
+<script src="pulse.js"></script>
 <script src="mf.js"></script>
 </body>
 </html>
