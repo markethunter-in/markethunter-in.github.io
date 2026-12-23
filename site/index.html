@@ -45,7 +45,6 @@ th:first-child{z-index:3}tbody tr{cursor:pointer}tbody tr:hover td{background:va
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--pill);font-size:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
 .stat{border:1px solid var(--line);border-radius:10px;padding:9px}.stat b{display:block;font-size:17px;margin-top:2px}.stat span{color:var(--mute);font-size:12px}
-.ad{border:1px dashed var(--line);color:var(--mute);text-align:center;padding:18px;border-radius:10px;margin:14px 0;font-size:12px}
 .bars{display:grid;gap:3px}.bar{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:center;font-size:12px}
 .bar .k{text-align:right;color:var(--mute)}.bar .k.atm{color:var(--ink);font-weight:700}
 .ce,.pe{height:14px;border-radius:3px;min-width:1px}.ce{background:var(--down)}.pe{background:var(--up)}
@@ -265,7 +264,6 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
     <p><b>Disclaimer:</b> MarketHunter is for information and education only. It is not investment advice, a recommendation, or a research report, and the operator is not a SEBI-registered investment adviser or research analyst. Trading in derivatives carries a high risk of loss. Verify all data independently and consult a SEBI-registered adviser before acting.</p>
   </div>
 </section>
-<div class="ad">Advertisement slot</div>
 </main>
 <footer>
   <div class="fresh" id="fresh">Loading data dates…</div>
@@ -532,14 +530,14 @@ function renderFii(){
 function ago(ds){ if(!ds) return ''; const d=Math.floor((Date.now()-new Date(ds+'T00:00:00+05:30').getTime())/86400000); return d<=0?'today':d===1?'1 day ago':d+' days ago'; }
 function renderFresh(){
   const m=D.meta||{}; if(!m.as_of) return;
-  const line=(label,date,extra='')=>`<div><b>${label}</b><span class="${date&&date<m.as_of?'old':''}">${date?date+' ('+ago(date)+')':'not available yet'}${extra}</span></div>`;
+  const line=(label,date,extra='',old)=>`<div><b>${label}</b><span class="${(old===undefined?(date&&date<m.as_of):old)?'old':''}">${date?date+' ('+ago(date)+')':'not available yet'}${extra}</span></div>`;
   const age=Math.floor((Date.now()-new Date(m.as_of+'T00:00:00+05:30').getTime())/86400000);
   let built=''; try{ built=new Date(m.generated_utc.replace(' ','T')+':00Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' IST'; }catch(e){ built=m.generated_utc+' UTC'; }
   $('#fresh').innerHTML=line('Prices, OI and scanners (end of day)',m.as_of,age>5?' <span class="old">⚠ may be out of date</span>':'')+
     line('Delivery %',m.deliv_date)+line('FII / DII positions (F&O)',m.fii_deriv_date)+
     line('FII / DII cash (provisional)',m.fii_cash_date,m.fii_cash_days?` · ${m.fii_cash_days} day(s) collected`:'')+
     line('Bulk / block deals',m.deals_latest,m.deal_days?` · ${m.deal_days} day(s) collected`:'')+
-    line('Sector and index lists refreshed',m.ref_updated)+
+    line('Sector and index lists (updated weekly)',m.ref_updated,'',!m.ref_updated||(Date.now()-new Date(m.ref_updated+'T00:00:00+05:30').getTime())/86400000>9)+
     `<div><b>Site last built</b><span>${built}</span></div>`;
 }
 function render(){renderTable();}
