@@ -29,8 +29,12 @@ jobs:
           path: data/raw
           key: raw-${{ github.run_id }}
           restore-keys: raw-
-      - name: Build data (about 420 days of history; only new days are downloaded)
+      - name: Build data (about 800 days of history; only new days are downloaded)
         run: python pipeline/build.py --backfill 800
+      - name: Mutual fund NAVs from AMFI (first run downloads 10 years, later runs only the recent days)
+        continue-on-error: true
+        timeout-minutes: 150
+        run: python pipeline/mf.py --years 10
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

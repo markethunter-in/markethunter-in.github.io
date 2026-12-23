@@ -10,10 +10,10 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#161a21;--ink:#e8eaed;--mute:#98a2b3;--line:#262c37;--up:#34d399;--down:#f87171;--accent:#60a5fa;--pill:#1e2740;--hl:#1a2233}}
 [hidden]{display:none!important}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre;overflow-x:auto;margin-top:4px}
-#sq,#bq,#bexit{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
+#sq,#bq,#bexit,#mfq{width:100%;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);resize:vertical}
 .err{background:#fef2f2;color:#b42318;border:1px solid #fecaca;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px}
 @media(prefers-color-scheme:dark){.err{background:#2a1517;color:#fca5a5;border-color:#5b2226}}
-#schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
+#schart{max-width:740px}.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.gcard{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:var(--card)}.gcard:hover{border-color:var(--accent)}.gh{display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px}.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.grid2 label{display:flex;flex-direction:column;gap:3px}.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sv{font-size:17px;font-weight:700}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}#salerts div{margin-top:4px}.mfitem{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin:4px 0;cursor:pointer}.mfitem:hover{border-color:var(--accent)}.mfitem.on{background:var(--hl)}.mfchart{cursor:crosshair}#mfq{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}h4{margin:0 0 6px;font-size:13px;color:var(--mute);font-weight:600}code{background:var(--pill);padding:1px 5px;border-radius:5px;font-size:12px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{border:0;background:var(--card);padding:5px 12px;cursor:pointer;font-size:12px}.seg button.on{background:var(--accent);color:#fff}.gl{font-size:12px;font-weight:700;color:var(--mute);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.4px}.yr{margin-top:12px;padding:10px;border-radius:10px;background:var(--hl)}.rule{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}.rule:last-child{border-bottom:0}.rule .rt{flex:1;min-width:0}.rule .rc{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Menlo,Consolas,monospace}.rule button{border:0;background:transparent;cursor:pointer;font-size:16px;color:var(--mute)}.chip.sel{background:var(--accent);color:#fff;border-color:var(--accent)}.cnd{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0}.cnd code{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}.cbar{flex:1;height:6px;background:var(--pill);border-radius:3px;min-width:40px}.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}.help td{white-space:normal;text-align:left;vertical-align:top}
 
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
@@ -67,6 +67,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <nav id="nav">
   <button data-t="screener" class="on">Screener</button>
   <button data-t="scanner">Scanner</button>
+  <button data-t="mf">Mutual Funds</button>
   <button data-t="oistocks">Stock OI</button>
   <button data-t="oiindex">Index OI</button>
   <button data-t="sectors">Sectors</button>
@@ -183,6 +184,23 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
   </div>
 </section>
 
+<section id="mf" hidden>
+  <div class="card">
+    <h3 style="margin-top:0">Mutual Funds <span class="pill">NAVs from AMFI India</span></h3>
+    <p class="sm mut" style="margin-top:0">Pick a fund to see its NAV history, returns, rolling returns, best and worst periods, volatility, and what a SIP or one-time investment would have turned into. Choose up to 4 funds to compare. Every number is worked out in your browser from the official NAVs.</p>
+    <input id="mfq" type="search" placeholder="Search a fund, for example: flexi cap direct" autocomplete="off">
+    <div class="row" style="margin-top:8px"><select id="mfplan"><option value="">Direct and Regular plans</option><option value="Direct">Direct plans</option><option value="Regular">Regular plans</option></select><select id="mfcat"><option value="">All categories</option></select><select id="mfamc"><option value="">All fund houses</option></select></div>
+    <div class="mut sm" id="mfstatus" style="margin-top:6px"></div>
+    <div id="mflist"></div>
+  </div>
+  <div class="card" id="mfsel" hidden><div class="row" style="margin:0"><b>Selected</b><span id="mfchips" class="row" style="margin:0"></span><button class="btn ghost" id="mfclear">Clear all</button></div></div>
+  <div id="mfout" hidden>
+    <div class="card" id="mfnav"></div><div class="card" id="mfret"></div><div class="card" id="mfrisk"></div><div class="card" id="mfroll"></div><div class="card" id="mfcalc"></div>
+  </div>
+  <div class="card" id="mfexp"></div>
+  <div class="card sm mut"><b>About this data.</b> Net Asset Values are the figures published by AMFI (the Association of Mutual Funds in India). Only Growth options are included, because dividend (IDCW) options pay money out and NAV alone cannot show their true return. Nothing here is ranked or recommended. <b>Mutual fund investments are subject to market risks. Read all scheme related documents carefully. Past performance may or may not be sustained in the future.</b> This is information only, not investment advice. MarketHunter is not connected with AMFI or any fund house, and is not a SEBI-registered investment adviser or research analyst.</div>
+</section>
+
 <section id="oistocks" hidden>
   <div class="card">
     <div class="row">
@@ -275,6 +293,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 
 <script src="scanner-engine.js"></script>
 <script src="backtest.js"></script>
+<script src="mfmath.js"></script>
 <script src="charts.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -538,7 +557,9 @@ function renderFresh(){
     line('FII / DII cash (provisional)',m.fii_cash_date,m.fii_cash_days?` · ${m.fii_cash_days} day(s) collected`:'')+
     line('Bulk / block deals',m.deals_latest,m.deal_days?` · ${m.deal_days} day(s) collected`:'')+
     line('Sector and index lists (updated weekly)',m.ref_updated,'',!m.ref_updated||(Date.now()-new Date(m.ref_updated+'T00:00:00+05:30').getTime())/86400000>9)+
+    '<div><b>Mutual fund NAVs (AMFI)</b><span id="freshmf">not available yet</span></div>'+
     `<div><b>Site last built</b><span>${built}</span></div>`;
+  if(window.MFFresh) window.MFFresh();
 }
 function render(){renderTable();}
 
@@ -566,5 +587,6 @@ $('#nav').addEventListener('click',e=>{const t=e.target.dataset.t; if(t) showTab
 init();
 </script>
 <script src="scanner.js"></script>
+<script src="mf.js"></script>
 </body>
 </html>

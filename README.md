@@ -25,3 +25,7 @@ Offline test with synthetic data: `python pipeline/make_sample.py /tmp/s && pyth
 - The interface is end-of-day only. Live data (user's own broker) is a later feature.
 
 Not investment advice. Not affiliated with NSE or any broker.
+
+## Mutual funds (AMFI data only)
+
+`pipeline/mf.py` downloads NAV history from AMFI India's official report (`portal.amfiindia.com`), keeps Growth options only (dividend/IDCW NAVs leave out payouts, so their returns would be wrong), and writes `site/data/mf/`. The first run fetches 10 years in 85-day pieces and can take a long time. Later runs fetch only recent days. If the step fails, the rest of the site still deploys, and the Mutual Funds tab shows a "not available yet" message. All calculations (returns, rolling returns, volatility, drawdown, SIP, XIRR) are done in the browser by `site/mfmath.js` and covered by `node tests/mfmath.test.js`.
